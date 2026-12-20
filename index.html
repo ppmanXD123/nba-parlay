@@ -114,6 +114,29 @@ textarea{width:100%;font:inherit;background:#0b1118;border:1px solid #2b3948;col
 @media(max-width:760px){.find-f,.opt-f{grid-template-columns:1fr 1fr}.find-f .field:first-child,.find-f .field:nth-child(2),.opt-f .field:first-child{grid-column:1/-1}.inj-bar{grid-template-columns:60px 1fr 60px}}
 .tl-s{width:16px;height:16px;margin-right:4px}
 #sug b.nm{display:flex;align-items:center}#sug span{display:flex;align-items:center}
+
+/* ---- round 4 ---- */
+.dd-item .cb{width:16px;height:16px;border:1.5px solid #4a5a6b;border-radius:5px;flex:none;position:relative}
+.dd-item.on .cb{background:var(--ac);border-color:var(--ac)}.dd-item.on .cb::after{content:'';position:absolute;left:4px;top:1px;width:4px;height:8px;border:solid #10170b;border-width:0 2px 2px 0;transform:rotate(45deg)}
+.dd-item .dt{color:#9db0c2;font-size:11px;white-space:nowrap}
+.dd-list{max-width:380px}
+.fields .dd-btn{font-size:14px}
+.inj-dd{border:1px solid var(--bd);border-radius:12px;background:#0b1118;margin-top:10px;overflow:hidden}
+.inj-dd summary{list-style:none;display:flex;align-items:center;gap:9px;padding:12px 14px;cursor:pointer;font-size:13px;font-weight:700;user-select:none}
+.inj-dd summary::-webkit-details-marker{display:none}
+.inj-dd summary i{width:9px;height:9px;border-radius:3px;flex:none}
+.inj-dd summary em{margin-left:auto;font-style:normal;font-weight:700;color:var(--mute);font-size:12px}
+.inj-dd summary::after{content:'';width:7px;height:7px;border-right:2px solid var(--mute);border-bottom:2px solid var(--mute);transform:rotate(45deg);margin:-3px 2px 0 6px;flex:none;transition:transform .15s}
+.inj-dd[open] summary::after{transform:rotate(-135deg);margin-top:3px}
+.inj-dd[open] summary{border-bottom:1px solid var(--bd)}
+.inj-in{padding:12px 14px 14px}
+.inj-grid2{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:4px 14px}
+.inj-row{display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid rgba(255,255,255,.04)}
+.inj-row .ph{width:32px;height:32px;margin:0}
+.inj-row .t{min-width:0}.inj-row .t b.pname{font-size:13px}
+.inj-row .meta{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--mute);margin-top:1px;white-space:nowrap}.inj-row .meta .tl{width:15px;height:15px}
+.inj-row .meta .inj{margin:0 0 0 2px}.inj-row .bd{color:var(--tx);font-weight:600}
+.inj-banner .why{margin:7px 0 6px;color:var(--tx);opacity:.9;line-height:1.5}
 </style>
 </head>
 <body>
@@ -133,7 +156,7 @@ textarea{width:100%;font:inherit;background:#0b1118;border:1px solid #2b3948;col
       <div class="panel-head"><b>Find a player</b><span class="panel-kicker">OPENS THEIR FULL PROFILE</span></div>
       <div class="fields find-f">
         <div class="field player-field"><label for="player">Search</label><input id="player" autocomplete="off" placeholder="Search NBA players…"><div id="sug"></div></div>
-        <div class="field"><label>Game</label><div class="gamepick"><button type="button" class="allbtn on" id="fgAll">All</button><div id="fgDD" style="flex:1;min-width:0"></div></div></div>
+        <div class="field"><label>Games</label><div class="gamepick"><button type="button" class="allbtn on" id="fgAll">All</button><div id="fgDD" style="flex:1;min-width:0"></div></div></div>
         <div class="field"><label>Team</label><div id="tDD"></div></div>
         <div class="field"><label>Player</label><div id="pDD"></div></div>
       </div>
@@ -143,9 +166,9 @@ textarea{width:100%;font:inherit;background:#0b1118;border:1px solid #2b3948;col
       <div class="panel-head"><b>Optimizer</b><span class="panel-kicker">PICKS THE PLAYERS AND THE LINES</span></div>
       <div class="fields opt-f">
         <div class="field"><label>Games</label><div class="gamepick"><button type="button" class="allbtn on" id="ogAll">All</button><div id="ogDD" style="flex:1;min-width:0"></div></div></div>
-        <div class="field"><label for="optk">Legs</label><select id="optk"><option>2</option><option selected>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option></select></div>
-        <div class="field"><label for="oconf">Confidence per leg</label><select id="oconf"><option value="0.8">Safe · about 80%</option><option value="0.65" selected>Balanced · about 65%</option><option value="0.5">Aggressive · about 50%</option></select></div>
-        <div class="field"><label for="oteam">Same-team legs</label><select id="oteam"><option value="avoid">Avoid</option><option value="allow">Allow</option></select></div>
+        <div class="field"><label>Legs</label><div id="optk"></div></div>
+        <div class="field"><label>Confidence per leg</label><div id="oconf"></div></div>
+        <div class="field"><label>Same-team legs</label><div id="oteam"></div></div>
       </div>
       <div class="chips" id="ostats"><span>Stats</span></div>
       <div class="inj-board">
@@ -190,6 +213,8 @@ const nameLink=(n,d)=>`<b class="pname" data-player="${esc(n)}"${d?` data-date="
 const cls=p=>p>=.65?'g':p<=.4?'r':'y';
 /* injuries: 2 = out/doubtful, 1 = day-to-day/questionable, 0 = healthy or probable */
 const injLevel=n=>{const i=P[n]&&P[n].inj;if(!i)return 0;const s=i.s.toLowerCase();if(/out|doubtful|suspen/.test(s))return 2;if(/probable/.test(s))return 0;return 1};
+const BODY=['knee','ankle','achilles','calf','hamstring','quad','groin','hip','back','foot','toe','heel','shin','thigh','shoulder','elbow','wrist','hand','finger','thumb','neck','rib','head','concussion','illness','rest','reconditioning','personal','suspension','surgery'];
+const injShort=n=>{const i=P[n]&&P[n].inj;if(!i)return '';if(i.b)return i.b;const t=((i.n||'')+' '+(i.s||'')).toLowerCase(),k=BODY.find(w=>new RegExp('\\b'+w).test(t));return k?k[0].toUpperCase()+k.slice(1):''};
 const injBadge=n=>{const i=P[n]&&P[n].inj;return i?`<span class="inj inj${injLevel(n)}" title="${esc(i.n||i.s)}">${esc(i.s)}</span>`:''};
 const outLine=(team,skip)=>{const o=names.filter(n=>P[n].team===team&&n!==skip&&injLevel(n)>=1).sort((a,b)=>injLevel(b)-injLevel(a));return o.length?o.map(n=>`<b>${esc(n)}</b> (${esc(P[n].inj.s)})`).join(', '):''};
 const pcell=s=>s?`<b class="${cls(s.pct)}">${Math.round(s.pct*100)}%</b> <span class="sub">${s.h}/${s.n}</span>`:'—';
@@ -248,33 +273,48 @@ function makeLeg(n,stat,line,over,meta){
 
 /* ---------- custom dropdowns (so they can show logos and photos) ---------- */
 const DDs=[];
+const cleanDDs=()=>{for(let i=DDs.length-1;i>=0;i--)if(!DDs[i].isConnected)DDs.splice(i,1)};
 function makeDD(root,opt){
+  const multi=!!opt.multi;
   root.classList.add('dd');
   root.innerHTML='<button type="button" class="dd-btn"><span class="lbl"></span></button><div class="dd-list"></div>';
   const btn=root.querySelector('.dd-btn'),lbl=root.querySelector('.lbl'),list=root.querySelector('.dd-list');
-  let items=[],value='',hint=opt.placeholder||'Select';const api={onChange:()=>{}};
-  const paint=()=>{const it=items.find(i=>i.value===value);lbl.innerHTML=it?it.html:`<span class="ph-text">${esc(hint)}</span>`};
+  let items=[],value='',values=new Set(),hint=opt.placeholder||'Select';const api={onChange:()=>{}};
+  const paint=()=>{
+    if(multi){const its=items.filter(i=>values.has(i.value));lbl.innerHTML=!its.length?`<span class="ph-text">${esc(hint)}</span>`:its.length===1?its[0].html:`<span>${its.length} games selected</span>`}
+    else{const it=items.find(i=>i.value===value);lbl.innerHTML=it?it.html:`<span class="ph-text">${esc(hint)}</span>`}
+  };
+  const mark=()=>[...list.children].forEach(c=>c.classList.toggle('on',multi?values.has(c.dataset.v):c.dataset.v===value));
   btn.addEventListener('click',()=>{if(btn.disabled)return;const o=root.classList.toggle('open');if(o)DDs.forEach(r=>{if(r!==root)r.classList.remove('open')})});
-  list.addEventListener('click',e=>{const el=e.target.closest('.dd-item');if(!el||el.dataset.v===undefined)return;value=el.dataset.v;root.classList.remove('open');paint();[...list.children].forEach(c=>c.classList.toggle('on',c===el));api.onChange(value)});
-  api.setItems=a=>{items=a;list.innerHTML=a.map(i=>`<div class="dd-item${i.value===value?' on':''}" data-v="${esc(i.value)}">${i.html}${i.sub?`<small>${esc(i.sub)}</small>`:''}</div>`).join('')||'<div class="dd-item"><small>Nothing to pick</small></div>';paint()};
-  api.setValue=v=>{value=v;paint();[...list.children].forEach(c=>c.classList.toggle('on',c.dataset.v===v))};
-  api.getValue=()=>value;api.setDisabled=b=>{btn.disabled=b;root.classList.toggle('disabled',b)};api.setPlaceholder=t=>{hint=t;paint()};
+  list.addEventListener('click',e=>{
+    const el=e.target.closest('.dd-item');if(!el||el.dataset.v===undefined)return;const v=el.dataset.v;
+    if(multi){values.has(v)?values.delete(v):values.add(v);paint();mark();api.onChange(new Set(values));return}
+    value=v;root.classList.remove('open');paint();mark();api.onChange(value);
+  });
+  api.setItems=a=>{items=a;list.innerHTML=a.map(i=>`<div class="dd-item${i.value===value?' on':''}" data-v="${esc(i.value)}">${multi?'<span class="cb"></span>':''}${i.html}${i.sub?`<small>${esc(i.sub)}</small>`:''}</div>`).join('')||'<div class="dd-item"><small>Nothing to pick</small></div>';paint();mark()};
+  api.setValue=v=>{value=v;paint();mark()};api.getValue=()=>value;
+  api.setValues=s=>{values=new Set(s);paint();mark()};api.getValues=()=>new Set(values);
+  api.setDisabled=b=>{btn.disabled=b;root.classList.toggle('disabled',b)};api.setPlaceholder=t=>{hint=t;paint()};
   DDs.push(root);return api;
+}
+/* a styled replacement for the browser's own select menu */
+function makeSelect(root,pairs,value,onChange){
+  const dd=makeDD(root,{});dd.setItems(pairs.map(([v,l])=>({value:v,html:`<span>${l}</span>`})));dd.setValue(value);dd.onChange=onChange||(()=>{});return dd;
 }
 document.addEventListener('mousedown',e=>{DDs.forEach(r=>{if(!r.contains(e.target))r.classList.remove('open')})});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')DDs.forEach(r=>r.classList.remove('open'))});
 
-/* game picker: a separate "All" tab plus a dropdown of games with both team logos */
+/* game picker: a separate "All" tab plus a multi-select dropdown of games with both team logos and the date */
 function makeGamePick(allId,ddId,onChange){
-  const dd=makeDD($(ddId),{placeholder:'Pick a game'});let v='';
-  const setAll=()=>$(allId).classList.toggle('on',!v);
-  dd.onChange=x=>{v=x;setAll();onChange()};
-  $(allId).addEventListener('click',()=>{v='';dd.setValue('');setAll();onChange()});
-  return{get:()=>v,refresh(){
-    const items=dayGames.map(g=>({value:gKey(g),html:`<span class="gm-logos">${tlogo(g.a)}<span class="gm-at">@</span>${tlogo(g.h)}</span><span>${g.a} @ ${g.h}</span>`,sub:multiDay()?dFmt(g.d,{weekday:'short',month:'short',day:'numeric'}):''}));
-    if(!items.some(i=>i.value===v))v='';
-    dd.setItems(items);dd.setValue(v);dd.setDisabled(!items.length);
-    dd.setPlaceholder(items.length?'Pick a game':(scheduleLoaded()?'No games':'Schedule not loaded'));setAll();
+  const dd=makeDD($(ddId),{placeholder:'Pick games',multi:true});
+  const setAll=()=>$(allId).classList.toggle('on',!dd.getValues().size);
+  dd.onChange=()=>{setAll();onChange()};
+  $(allId).addEventListener('click',()=>{dd.setValues(new Set());setAll();onChange()});
+  return{values:()=>dd.getValues(),refresh(){
+    const its=dayGames.map(g=>({value:gKey(g),html:`<span class="gm-logos">${tlogo(g.a)}<span class="gm-at">@</span>${tlogo(g.h)}</span><span>${g.a} @ ${g.h}</span><span class="dt">${dFmt(g.d,{weekday:'short',month:'short',day:'numeric'})}</span>`}));
+    const keep=new Set([...dd.getValues()].filter(v=>its.some(i=>i.value===v)));
+    dd.setItems(its);dd.setValues(keep);dd.setDisabled(!its.length);
+    dd.setPlaceholder(its.length?'Pick games':(scheduleLoaded()?'No games':'Schedule not loaded'));setAll();
   }};
 }
 
@@ -328,7 +368,7 @@ $('player').addEventListener('blur',()=>setTimeout(()=>$('sug').style.display='n
 
 const fg=makeGamePick('fgAll','fgDD',()=>fillTeams());
 const tDD=makeDD($('tDD'),{placeholder:'Pick a team'}),pDD=makeDD($('pDD'),{placeholder:'Pick a team first'});
-const finderGames=()=>{const v=fg.get();return v?dayGames.filter(g=>gKey(g)===v):dayGames};
+const finderGames=()=>{const s=fg.values();return s.size?dayGames.filter(g=>s.has(gKey(g))):dayGames};
 function fillTeams(){
   const map=new Map();
   finderGames().forEach(g=>[[g.a,g.h],[g.h,g.a]].forEach(([t,o])=>{if(!teams.includes(t))return;const e=map.get(t)||{t,gs:[]};e.gs.push({o,d:g.d});map.set(t,e)}));
@@ -381,15 +421,15 @@ function renderProfile(){
     </div>
   </div>
   ${pm.games.length>1?`<div class="gchips">${pm.games.map((g,i)=>`<button class="gchip${i===pm.gi?' on':''}" data-gi="${i}">${tlogo(g.opp)}<span>${shortDay(g.d)}</span><small>${g.home?'vs':'at'} ${g.opp}</small></button>`).join('')}</div>`:''}
-  ${p.inj?`<div class="inj-banner inj${injLevel(n)}"><b>${esc(p.inj.s)}</b>${p.inj.n?' · '+esc(p.inj.n):''} <span>· injury report as of ${esc(D.updated)}</span></div>`:''}
+  ${p.inj?`<div class="inj-banner inj${injLevel(n)}"><span class="inj inj${injLevel(n)}" style="margin:0">${esc(p.inj.s)}</span>${injShort(n)?` <b>- ${esc(injShort(n))}</b>`:''}${p.inj.n?`<div class="why">${esc(p.inj.n)}</div>`:''}<span>Injury report as of ${esc(D.updated)}</span></div>`:''}
   ${outLine(p.team,n)?`<div class="out-line">Teammates on the injury report: ${outLine(p.team,n)}</div>`:''}${opp&&outLine(opp)?`<div class="out-line">${opp} injury report: ${outLine(opp)}</div>`:''}
   <div class="pm-sec">Averages</div>
   <div class="pm-scroll"><table class="pm-t"><tr><th>Split</th><th>GP</th>${K.map(k=>`<th>${k}</th>`).join('')}</tr>
   ${splits.map(([l,g])=>`<tr><td><b>${l}</b></td><td>${g.length}</td>${K.map(k=>`<td>${avgCell(g,k)}</td>`).join('')}</tr>`).join('')}</table></div>
   <div class="pm-sec">Line analyzer</div>
   <div class="fields an-f">
-    <div class="field"><label for="pstat">Stat</label><select id="pstat">${Object.keys(STATS).map(s=>`<option${s===pm.stat?' selected':''}>${s}</option>`).join('')}</select></div>
-    <div class="field"><label for="pside">Side</label><select id="pside"><option value="o"${pm.over?' selected':''}>Over</option><option value="u"${pm.over?'':' selected'}>Under</option></select></div>
+    <div class="field"><label>Stat</label><div id="pstat"></div></div>
+    <div class="field"><label>Side</label><div id="pside"></div></div>
     <div class="field"><label for="pline">Line</label><input id="pline" type="number" step="0.5" value="${pm.line}"></div>
     <div class="field"><button id="padd" class="action-btn">Add to slip</button></div>
   </div>
@@ -398,8 +438,9 @@ function renderProfile(){
   <div class="pm-scroll"><table class="pm-t">${logHead}${cur.slice(0,10).map(logRow).join('')||'<tr><td colspan="10" class="sub">No games yet this season.</td></tr>'}</table></div>
   ${opp?`<div class="pm-sec">Against ${opp} (last ${D.seasons.length} seasons)</div>
   <div class="pm-scroll"><table class="pm-t">${logHead}${vsG.slice(0,10).map(logRow).join('')||`<tr><td colspan="10" class="sub">No games found against ${opp}.</td></tr>`}</table></div>${vsG.length&&vsG.length<4?'<div class="warn">Small sample: only '+vsG.length+' game'+(vsG.length>1?'s':'')+' against this team.</div>':''}`:''}`;
-  $('pstat').onchange=()=>{pm.stat=$('pstat').value;pm.line=defLine(pm.name,pm.stat);$('pline').value=pm.line;renderAnalyzer()};
-  $('pside').onchange=()=>{pm.over=$('pside').value==='o';renderAnalyzer()};
+  cleanDDs();
+  makeSelect($('pstat'),Object.keys(STATS).map(s=>[s,s]),pm.stat,v=>{pm.stat=v;pm.line=defLine(pm.name,v);$('pline').value=pm.line;renderAnalyzer()});
+  makeSelect($('pside'),[['o','Over'],['u','Under']],pm.over?'o':'u',v=>{pm.over=v==='o';renderAnalyzer()});
   $('pline').oninput=()=>{pm.line=parseFloat($('pline').value);renderAnalyzer()};
   const meta=()=>({opp:pm.opp,d:pm.d,home:pm.home});
   $('padd').onclick=()=>{if(isNaN(pm.line))return;addLeg(makeLeg(pm.name,pm.stat,pm.line,pm.over,meta()));$('padd').textContent='Added ✓';setTimeout(()=>{const b=$('padd');if(b)b.textContent='Add to slip'},1200)};
@@ -464,9 +505,11 @@ function renderSlip(){
   $('stake').oninput=upd;$('kmult').oninput=upd;upd();
 }
 
-/* ---------- injury board (replaces the old injury dropdown) ---------- */
+/* ---------- injury board: collapsible lists, tap a name for the full reason and stats ---------- */
 const og=makeGamePick('ogAll','ogDD',()=>renderInj());
-const optGames=()=>{const v=og.get();return v?dayGames.filter(g=>gKey(g)===v):dayGames};
+const optGames=()=>{const s=og.values();return s.size?dayGames.filter(g=>s.has(gKey(g))):dayGames};
+const injOpen=new Set();
+$('injbody').addEventListener('toggle',e=>{const d=e.target;if(d.dataset&&d.dataset.k){d.open?injOpen.add(d.dataset.k):injOpen.delete(d.dataset.k)}},true);
 function renderInj(){
   const games=optGames(),tt=new Set();games.forEach(g=>{tt.add(g.a);tt.add(g.h)});
   const open=!games.length&&!scheduleLoaded();
@@ -475,14 +518,17 @@ function renderInj(){
   if(!hurt.length){$('injbody').innerHTML='<div class="sub" style="margin-top:10px">No one on the injury report for these games.</div>';return}
   const byTeam={};hurt.forEach(n=>{const t=P[n].team;(byTeam[t]=byTeam[t]||{o:0,q:0})[injLevel(n)===2?'o':'q']++});
   const rows=Object.entries(byTeam).sort((a,b)=>(b[1].o+b[1].q)-(a[1].o+a[1].q)||a[0].localeCompare(b[0])),mx=Math.max(...rows.map(r=>r[1].o+r[1].q));
-  const card=n=>{const i=P[n].inj;return `<div class="inj-card l${injLevel(n)}">${ph(n)}<div class="t">${nameLink(n)}<div class="meta">${tlogo(P[n].team)}${P[n].team}<span class="inj inj${injLevel(n)}">${esc(i.s)}</span></div>${i.n?`<div class="why">${esc(i.n)}</div>`:''}</div></div>`};
-  $('injbody').innerHTML=`<div class="inj-bars">${rows.map(([t,c])=>`<div class="inj-bar"><div class="tn">${tlogo(t)}${t}</div><div class="trk"><i class="o" style="width:${c.o/mx*100}%"></i><i class="q" style="width:${c.q/mx*100}%"></i></div><div class="ct">${c.o} out · ${c.q} q</div></div>`).join('')}</div>
-  <div class="inj-key"><span><i style="background:var(--r)"></i>Out</span><span><i style="background:var(--y)"></i>Questionable / day-to-day</span></div>
-  ${out.length?`<div class="inj-sec r">Out (${out.length})</div><div class="inj-grid">${out.map(card).join('')}</div>`:''}
-  ${q.length?`<div class="inj-sec y">Questionable (${q.length})</div><div class="inj-grid">${q.map(card).join('')}</div>`:''}`;
+  const row=n=>{const i=P[n].inj,b=injShort(n);return `<div class="inj-row l${injLevel(n)}">${ph(n)}<div class="t">${nameLink(n)}<div class="meta">${tlogo(P[n].team)}${P[n].team}<span class="inj inj${injLevel(n)}">${esc(i.s)}</span>${b?`<span class="bd">- ${esc(b)}</span>`:''}</div></div></div>`};
+  const dd=(k,title,count,dot,inner)=>`<details class="inj-dd" data-k="${k}"${injOpen.has(k)?' open':''}><summary>${dot?`<i style="background:${dot}"></i>`:''}<span>${title}</span><em>${count}</em></summary><div class="inj-in">${inner}</div></details>`;
+  $('injbody').innerHTML=dd('teams','By team',rows.length+(rows.length===1?' team':' teams'),'',`<div class="inj-bars">${rows.map(([t,c])=>`<div class="inj-bar"><div class="tn">${tlogo(t)}${t}</div><div class="trk"><i class="o" style="width:${c.o/mx*100}%"></i><i class="q" style="width:${c.q/mx*100}%"></i></div><div class="ct">${c.o} out · ${c.q} q</div></div>`).join('')}</div><div class="inj-key"><span><i style="background:var(--r)"></i>Out</span><span><i style="background:var(--y)"></i>Questionable / day-to-day</span></div>`)
+   +(out.length?dd('out','Out',out.length,'var(--r)',`<div class="inj-grid2">${out.map(row).join('')}</div>`):'')
+   +(q.length?dd('q','Questionable',q.length,'var(--y)',`<div class="inj-grid2">${q.map(row).join('')}</div>`):'');
 }
 
 /* ---------- optimizer: works across every game you've picked ---------- */
+const kSel=makeSelect($('optk'),[2,3,4,5,6,7,8].map(n=>[String(n),n+' legs']),'3');
+const cSel=makeSelect($('oconf'),[['0.8','Safe · about 80%'],['0.65','Balanced · about 65%'],['0.5','Aggressive · about 50%']],'0.65');
+const tSel=makeSelect($('oteam'),[['avoid','Avoid'],['allow','Allow']],'avoid');
 const OSTATS=['PTS','REB','AST','3PM','PRA'];
 $('ostats').innerHTML+=OSTATS.map(s=>`<label class="chip"><input type="checkbox" value="${s}"${s!=='PRA'?' checked':''}>${s}</label>`).join('');
 function entriesFor(games){
@@ -511,7 +557,7 @@ function pickBest(cands,K,byTeam){
   return [...g.values()].sort((a,b)=>b.p-a.p).slice(0,K);
 }
 function runOpt(){
-  const K=+$('optk').value,conf=+$('oconf').value,avoid=$('oteam').value==='avoid',skipQ=$('oskipq').checked,o=$('optout');
+  const K=+kSel.getValue(),conf=+cSel.getValue(),avoid=tSel.getValue()==='avoid',skipQ=$('oskipq').checked,o=$('optout');
   const stats=[...document.querySelectorAll('#ostats input:checked')].map(x=>x.value);
   const msg=t=>{o.innerHTML=`<div class="opt-msg">${t}</div>`};
   if(!stats.length)return msg('Pick at least one stat.');
