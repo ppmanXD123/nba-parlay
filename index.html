@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Parlay Lab</title>
+<style>
+:root{color-scheme:dark;--bg:#090d12;--panel:#111821;--panel2:#151f2a;--tx:#f2f6f8;--mute:#8997a6;--bd:#263341;--ac:#b6f36b;--g:#9be66a;--r:#ff7777;--y:#f4c76b;--shadow:0 18px 50px rgba(0,0,0,.22)}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 78% -20%,rgba(182,243,107,.09),transparent 38%),var(--bg);color:var(--tx);font:14px/1.5 Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;letter-spacing:.01em}
+button,input,select{font:inherit}.app{min-height:100vh}.topbar{height:72px;border-bottom:1px solid var(--bd);display:flex;align-items:center;justify-content:space-between;padding:0 clamp(18px,4vw,54px);background:rgba(9,13,18,.82);backdrop-filter:blur(16px);position:sticky;top:0;z-index:20}.brand{display:flex;align-items:center;gap:12px;font-weight:800;letter-spacing:-.04em;font-size:19px}.brand-mark{width:34px;height:34px;border-radius:11px;background:var(--ac);color:#10170b;display:grid;place-items:center;font-weight:950;font-size:17px}.brand small{display:block;color:var(--mute);font-size:10px;letter-spacing:.15em;text-transform:uppercase;font-weight:700;margin-top:-3px}.top-right{display:flex;align-items:center;gap:12px;color:var(--mute);font-size:12px}.live-dot{width:7px;height:7px;border-radius:50%;background:var(--g);display:inline-block;margin-right:7px;box-shadow:0 0 12px var(--g)}
+.shell{max-width:1500px;margin:0 auto;padding:28px clamp(16px,3vw,42px);display:grid;grid-template-columns: minmax(0,1fr) 350px;gap:22px}.main{min-width:0}.eyebrow{font-size:10px;letter-spacing:.18em;text-transform:uppercase;color:var(--ac);font-weight:800}.page-head{display:flex;justify-content:space-between;align-items:end;gap:16px;margin-bottom:22px}.page-head h1{font-size:clamp(27px,3vw,38px);letter-spacing:-.055em;line-height:1.05;margin:7px 0 8px}.sub{color:var(--mute);font-size:12px}.updated{white-space:nowrap;text-align:right}.panel{background:linear-gradient(145deg,rgba(21,31,42,.96),rgba(15,22,30,.98));border:1px solid var(--bd);border-radius:17px;padding:20px;box-shadow:var(--shadow);margin-bottom:16px}.panel-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px}.panel-head b{font-size:14px;letter-spacing:-.01em}.panel-kicker{color:var(--mute);font-size:11px}.search-panel{border-color:#344535;background:linear-gradient(130deg,rgba(30,46,36,.65),rgba(17,24,33,.98) 55%)}.fields{display:grid;grid-template-columns:minmax(190px,2fr) repeat(4,minmax(105px,1fr));gap:11px;align-items:end}.field{min-width:0;position:relative}.field label,label{display:block;color:var(--mute);font-size:10px;font-weight:750;letter-spacing:.1em;text-transform:uppercase;margin:0 0 7px}.field input,.field select,input,select{width:100%;min-width:0;background:#0b1118;border:1px solid #2b3948;color:var(--tx);border-radius:10px;padding:11px 12px;outline:none;transition:border .15s,box-shadow .15s}.field input:focus,.field select:focus,input:focus,select:focus{border-color:var(--ac);box-shadow:0 0 0 3px rgba(182,243,107,.1)}input::placeholder{color:#657383}select{cursor:pointer}.player-field input{font-size:14px;padding:12px 13px}.section-title{display:flex;align-items:center;justify-content:space-between;margin:24px 2px 12px}.section-title h2{font-size:15px;letter-spacing:-.02em;margin:0}.section-title span{font-size:11px;color:var(--mute)}
+#out .card{background:var(--panel);border:1px solid var(--bd);border-radius:16px;padding:19px;margin-bottom:14px;box-shadow:var(--shadow)}#out .card>b{font-size:16px;letter-spacing:-.02em}#out .tag{display:inline-flex;align-items:center;border:1px solid #344536;background:rgba(182,243,107,.08);color:var(--ac);font-size:10px;font-weight:800;padding:3px 8px;border-radius:99px;vertical-align:middle}#out table{width:100%;border-collapse:collapse;margin-top:13px;font-size:12px}#out th,#out td{text-align:left;padding:11px 8px;border-bottom:1px solid var(--bd)}#out th{font-size:9px;letter-spacing:.12em;text-transform:uppercase;color:var(--mute);font-weight:800}#out tr:last-child td{border-bottom:0}.pct{font-weight:850;font-variant-numeric:tabular-nums}.g{color:var(--g)}.r{color:var(--r)}.y{color:var(--y)}.tag{display:inline-block;font-size:10px;padding:2px 7px;border-radius:99px;border:1px solid var(--bd);color:var(--mute)}.warn{font-size:11px;color:var(--y);margin-top:9px;line-height:1.5}.bar{display:flex;gap:5px;margin-top:14px;flex-wrap:wrap}.bar i{width:20px;height:7px;border-radius:5px;display:block}.big{font-size:25px;font-weight:850;letter-spacing:-.04em;font-variant-numeric:tabular-nums}#sug{position:absolute;left:0;right:0;top:100%;z-index:30;background:#101821;border:1px solid #344536;border-radius:11px;margin-top:5px;max-height:260px;overflow:auto;display:none;box-shadow:0 14px 35px rgba(0,0,0,.45)}#sug div{padding:10px 12px;cursor:pointer;display:flex;justify-content:space-between;gap:12px}#sug div.on,#sug div:hover{background:#1c2933}#sug span{color:var(--mute);font-size:11px}#sug b.nm{font-weight:500;display:flex;align-items:center}
+.slip-col{min-width:0}.slip-sticky{position:sticky;top:94px}.slip-panel{border-color:#3c4b35;background:linear-gradient(160deg,#17231b,#111821 48%)}.slip-title{display:flex;align-items:center;justify-content:space-between}.slip-title strong{font-size:16px}.count{background:rgba(182,243,107,.12);color:var(--ac);border:1px solid rgba(182,243,107,.25);padding:3px 8px;border-radius:99px;font-size:10px;font-weight:800}.leg{border-bottom:1px solid var(--bd);padding:12px 0;font-size:12px}.leg:last-child{border:0}.leg b{font-size:13px}.leg .sub{font-size:10px;line-height:1.5}.leg button.sm{float:right}.empty-slip{padding:24px 10px;text-align:center;color:var(--mute);font-size:12px;border:1px dashed #344352;border-radius:12px}.empty-icon{font-size:24px;margin-bottom:7px;color:#647383}.summary{border-top:1px solid var(--bd);margin-top:14px;padding-top:15px}.summary-line{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:7px 0;font-size:12px}.summary-line span:first-child{color:var(--mute)}.payout-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:15px}.payout-box{background:#0b1118;border:1px solid var(--bd);border-radius:11px;padding:11px}.payout-box .big{font-size:21px}.payout-box input{margin-top:4px;padding:7px 8px}.sm{width:auto;padding:4px 8px;background:transparent;color:var(--mute);border:1px solid var(--bd);border-radius:7px;cursor:pointer}.action-btn{background:var(--ac);color:#10170b;border:0;border-radius:10px;padding:11px 15px;font-weight:850;cursor:pointer;width:100%;transition:transform .15s,filter .15s}.action-btn:hover{filter:brightness(1.06);transform:translateY(-1px)}#out button#add{background:var(--ac);color:#10170b;border:0;border-radius:10px;font-weight:850;padding:10px 15px;cursor:pointer}.row{display:flex;gap:9px;flex-wrap:wrap}.row>*{flex:1;min-width:100px}hr{border:0;border-top:1px solid var(--bd)}
+@media(max-width:1050px){.shell{grid-template-columns:minmax(0,1fr) 310px;gap:14px}.fields{grid-template-columns:repeat(2,minmax(0,1fr))}.player-field{grid-column:1/-1}}
+@media(max-width:760px){.shell{grid-template-columns:1fr;padding-top:20px}.slip-sticky{position:static}.slip-col{grid-row:2}.topbar{height:62px}.updated{display:none}.page-head{align-items:start}.panel{padding:15px}#out .card{padding:15px}}
+@media(max-width:420px){.fields{grid-template-columns:1fr 1fr}.player-field{grid-column:1/-1}.page-head h1{font-size:27px}}
+.fields.two{grid-template-columns:repeat(2,minmax(120px,220px))}.slate-panel{border-color:#344535}
+.paste-box{margin-top:14px}.paste-box summary{cursor:pointer;color:var(--ac);font-size:12px;font-weight:750;margin-bottom:8px}
+textarea{width:100%;font:inherit;background:#0b1118;border:1px solid #2b3948;color:var(--tx);border-radius:10px;padding:11px 12px;outline:none;margin:6px 0;resize:vertical}textarea:focus{border-color:var(--ac);box-shadow:0 0 0 3px rgba(182,243,107,.1)}
+.tbl-wrap{overflow-x:auto;margin-top:6px}#stbl{width:100%;border-collapse:collapse;font-size:12px;margin-top:8px}
+#stbl th{text-align:left;padding:10px 8px;border-bottom:1px solid var(--bd);font-size:9px;letter-spacing:.12em;text-transform:uppercase;color:var(--mute);font-weight:800;white-space:nowrap}
+#stbl td{padding:9px 8px;border-bottom:1px solid var(--bd);white-space:nowrap;font-variant-numeric:tabular-nums}#stbl tr:last-child td{border-bottom:0}
+#stbl input{width:76px;padding:6px 8px;border-radius:8px}#stbl button.ad{background:var(--ac);color:#10170b;border:0;border-radius:8px;padding:6px 13px;font-weight:850;cursor:pointer}#stbl button.ad:hover{filter:brightness(1.08)}
+.ph{width:34px;height:34px;border-radius:50%;object-fit:cover;object-position:top;background:#1c2933;border:1px solid var(--bd);vertical-align:middle;margin-right:9px;flex:none}.ph.lg{width:58px;height:58px;margin-right:12px}
+.fields.slate-f{grid-template-columns:repeat(5,minmax(110px,1fr))}.board-actions{margin-top:12px;gap:8px}.board-actions .sm{flex:none;padding:7px 12px}.sm:disabled{opacity:.4;cursor:default}
+#stbl select{width:auto;padding:6px 8px;border-radius:8px;font-size:12px}#stbl button.rm{padding:4px 8px}
+@media(max-width:760px){.fields.slate-f{grid-template-columns:1fr 1fr}}
+.fields.three{grid-template-columns:minmax(150px,2fr) repeat(2,minmax(110px,1fr))}
+.opt-box{margin-top:16px;padding:16px;border:1px solid #3c4b35;border-radius:14px;background:linear-gradient(160deg,rgba(23,35,27,.7),rgba(11,17,24,.6))}
+.opt-fields{grid-template-columns:repeat(4,minmax(100px,1fr))}
+.opt-res{margin-top:14px}.opt-res table{width:100%;border-collapse:collapse;font-size:12px;margin:10px 0}.opt-res th{text-align:left;padding:8px;border-bottom:1px solid var(--bd);font-size:9px;letter-spacing:.12em;text-transform:uppercase;color:var(--mute);font-weight:800}.opt-res td{padding:9px 8px;border-bottom:1px solid var(--bd);font-variant-numeric:tabular-nums}
+.opt-msg{margin-top:12px;font-size:12px;color:var(--y)}
+@media(max-width:760px){.fields.three,.opt-fields{grid-template-columns:1fr 1fr}.fields.three .field:first-child{grid-column:1/-1}}
+</style>
+</head>
+<body>
+<div class="app">
+<header class="topbar">
+  <div class="brand"><div class="brand-mark">P</div><div>PARLAY LAB<small>NBA prop analytics</small></div></div>
+  <div class="top-right"><span><i class="live-dot"></i>Analytics workspace</span><span>NBA</span></div>
+</header>
+<div class="shell">
+  <main class="main">
+    <div class="page-head"><div><div class="eyebrow">Research · Compare · Build</div><h1>Player prop explorer</h1><div class="sub">Explore historical performance and build a parlay from the numbers.</div></div><div class="sub updated" id="upd">Loading…</div></div>
+    <section class="panel slate-panel">
+      <div class="panel-head"><b>Today's games</b><span class="panel-kicker">DAY-OF BOARD</span></div>
+      <div class="fields slate-f">
+        <div class="field"><label for="gsel">Game</label><select id="gsel"></select></div>
+        <div class="field"><label for="tsel">Team</label><select id="tsel"></select></div>
+        <div class="field"><label for="psel">Player</label><select id="psel"></select></div>
+        <div class="field"><label for="sstat">Stat</label><select id="sstat"></select></div>
+        <div class="field"><label for="sou">Side</label><select id="sou"><option value="o">Over</option><option value="u">Under</option></select></div>
+      </div>
+      <div class="row board-actions"><button id="addrot" class="sm" disabled>Add this team's rotation</button><button id="clearb" class="sm">Clear board</button></div>
+      <div class="sub" style="margin-top:8px">Picking a player adds them to the board below. Stat and side apply to the next players you add, and you can change them on any row.</div>
+      <details class="paste-box"><summary>Paste your lines</summary>
+        <textarea id="paste" rows="4" placeholder="Jalen Brunson, PTS, 26.5, 62&#10;Karl-Anthony Towns, REB, 11.5, 48&#10;Josh Hart, PRA, 24.5, 55, under"></textarea>
+        <div class="sub" style="margin-bottom:8px">One per line: Name, STAT, line, price in cents (optional, default 50), under (optional). The price is what you pay for that side.</div>
+        <button id="parse" class="action-btn" style="width:auto">Load lines</button> <span class="sub" id="pmsg"></span>
+      </details>
+      <div class="opt-box">
+        <div class="panel-head" style="margin-bottom:12px"><b>Optimizer</b><span class="panel-kicker">BEST PAYOUT-TO-LIKELIHOOD SLIP</span></div>
+        <div class="fields opt-fields">
+          <div class="field"><label for="optx">Target multiplier</label><input id="optx" type="number" step="0.5" min="1.5" value="5"></div>
+          <div class="field"><label for="optk">Max legs</label><select id="optk"><option>2</option><option>3</option><option>4</option><option selected>5</option><option>6</option><option>7</option><option>8</option></select></div>
+          <div class="field"><label for="optteam">Same-team legs</label><select id="optteam"><option value="avoid">Avoid</option><option value="allow">Allow</option></select></div>
+          <div class="field"><button id="optgo" class="action-btn">Optimize</button></div>
+        </div>
+        <div id="optout"></div>
+      </div>
+      <div class="sub" style="margin-top:12px">Pre-filled lines are guesses from season averages. Replace them with the real lines.</div>
+      <div class="tbl-wrap"><table id="stbl"></table></div>
+    </section>
+    <div class="section-title"><h2>Look up any player</h2><span>Search a player and a line</span></div>
+    <section class="panel search-panel">
+      <div class="panel-head"><b>Build a player prop</b><span class="panel-kicker">01 / SELECT YOUR MARKET</span></div>
+      <div class="fields">
+        <div class="field player-field"><label for="player">Player search</label><input id="player" autocomplete="off" placeholder="Search NBA players…"><div id="sug"></div></div>
+        <div class="field"><label for="stat">Stat</label><select id="stat"></select></div>
+        <div class="field"><label for="ou">Side</label><select id="ou"><option value="o">Over</option><option value="u">Under</option></select></div>
+        <div class="field"><label for="line">Line</label><input id="line" type="number" step="0.5" value="24.5"></div>
+        <div class="field"><label for="opp">Opponent</label><select id="opp"></select></div>
+      </div>
+    </section>
+    <div class="section-title"><h2>Performance breakdown</h2><span>Historical game log analysis</span></div>
+    <div id="out"><div class="panel sub">Choose a player to view their performance.</div></div>
+  </main>
+  <aside class="slip-col"><div class="slip-sticky"><section class="panel slip-panel">
+    <div class="panel-head slip-title"><strong>Parlay builder</strong><span class="count" id="cnt">YOUR SLIP</span></div>
+    <div id="slip"><div class="empty-slip"><div class="empty-icon">＋</div>Your slip is empty.<br>Analyze a player prop and add a leg.</div></div>
+    <div id="sum"></div>
+  </section><div class="sub" style="padding:0 5px;line-height:1.6">Historical results are descriptive, not predictive. Review sample sizes and correlation before drawing conclusions.</div></div></aside>
+</div>
+</div>
+<script>document.write('<script src="data.js?t='+Date.now()+'"><\/script>')</script>
+<script>
+const D = window.NBA_DATA;
+const $ = id => document.getElementById(id);
+if(!D){document.body.innerHTML='<p style="padding:20px">data.js not found. Run <code>python fetch_espn.py</code> in this folder first.</p>';throw 0}
+// game array: [date, opp, home, min, pts, reb, ast, fg3, stl, blk, seasonIdx]
+const STATS={PTS:[4],REB:[5],AST:[6],"3PM":[7],PRA:[4,5,6],"PTS+REB":[4,5],"PTS+AST":[4,6],"REB+AST":[5,6],STL:[8],BLK:[9]};
+const val=(g,s)=>STATS[s].reduce((a,i)=>a+g[i],0);
+const P=D.players, names=Object.keys(P).sort();
+const ph=(n,sz)=>{const u=P[n]&&P[n].img;return u?`<img class="ph${sz?' '+sz:''}" src="${u}" loading="lazy" alt="" onerror="this.style.display='none'">`:''};
+const teams=[...new Set(Object.values(P).map(p=>p.team))].sort();
+$('upd').textContent=`Stats updated ${D.updated} · seasons ${D.seasons.join(', ')}`;
+$('stat').innerHTML=Object.keys(STATS).map(s=>`<option>${s}</option>`).join('');
+$('opp').innerHTML='<option value="">— pick opponent —</option>'+teams.map(t=>`<option>${t}</option>`).join('');
+let slip=[];
+
+function tonightOpp(team){
+  for(const [a,h] of D.today||[]){ if(a===team) return h; if(h===team) return a; } return '';
+}
+const norm=x=>x.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9 ]/g,'').trim();
+function findPlayer(){
+  const q=norm($('player').value); if(!q) return null;
+  const exact=names.find(n=>norm(n)===q); if(exact) return exact;
+  const part=names.filter(n=>norm(n).includes(q));
+  return part.length===1?part[0]:null;
+}
+let lastPlayer=null;
+function onPlayer(){
+  const n=findPlayer();
+  if(n&&n!==lastPlayer){ const o=tonightOpp(P[n].team); if(o) $('opp').value=o; }
+  lastPlayer=n; render();
+}
+let sugList=[],sugIdx=-1;
+function showSug(){
+  const q=norm($('player').value),box=$('sug');
+  if(!q){box.style.display='none';return}
+  const starts=[],has=[];
+  names.forEach(n=>{const m=norm(n);if(m.startsWith(q)||m.split(' ').some(w=>w.startsWith(q)))starts.push(n);else if(m.includes(q))has.push(n)});
+  sugList=starts.concat(has).slice(0,8);sugIdx=-1;
+  box.innerHTML=sugList.map((n,i)=>`<div data-i="${i}"><b class="nm">${ph(n)}${n}</b><span>${P[n].team}</span></div>`).join('');
+  box.style.display=sugList.length?'block':'none';
+}
+function pick(n){$('player').value=n;$('sug').style.display='none';onPlayer()}
+$('sug').addEventListener('mousedown',e=>{const d=e.target.closest('div[data-i]');if(d){e.preventDefault();pick(sugList[+d.dataset.i])}});
+$('player').addEventListener('keydown',e=>{
+  const box=$('sug');if(box.style.display==='none')return;
+  if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();sugIdx=(sugIdx+(e.key==='ArrowDown'?1:-1)+sugList.length)%sugList.length;
+    [...box.children].forEach((c,i)=>c.classList.toggle('on',i===sugIdx))}
+  else if(e.key==='Enter'&&sugList.length){e.preventDefault();pick(sugList[sugIdx>=0?sugIdx:0])}
+  else if(e.key==='Escape')box.style.display='none';
+});
+$('player').addEventListener('focus',showSug);
+$('player').addEventListener('blur',()=>setTimeout(()=>$('sug').style.display='none',150));
+$('player').addEventListener('input',()=>{showSug();onPlayer()});
+$('player').addEventListener('change',onPlayer);
+['stat','ou','line','opp'].forEach(i=>$(i).addEventListener('input',render));
+
+function hitStats(games,stat,line,over){
+  const n=games.length; if(!n) return null;
+  const vals=games.map(g=>val(g,stat));
+  const hits=games.map((g,i)=> over? vals[i]>line : vals[i]<line);
+  const h=hits.filter(Boolean).length;
+  return {n,h,pct:h/n,avg:vals.reduce((a,b)=>a+b,0)/n,hits,vals};
+}
+const cls=p=>p>=.65?'g':p<=.4?'r':'y';
+const fmt=s=>s?`<span class="pct ${cls(s.pct)}">${Math.round(s.pct*100)}%</span> <span class="tag">${s.h}/${s.n}</span>`:'—';
+function sample(n){return n<4?`<span class="warn">Only ${n} game${n==1?'':'s'}: too small to trust.</span>`:''}
+
+function current(){
+  const name=findPlayer(),p=name&&P[name]; if(!p) return null;
+  return {name,p,stat:$('stat').value,over:$('ou').value==='o',line:parseFloat($('line').value),opp:$('opp').value};
+}
+function render(){
+  const c=current(); const out=$('out');
+  if(!c||isNaN(c.line)){const q=$('player').value.trim();out.innerHTML='<div class="card sub">'+(q&&!c?`No single player matches "${q.replace(/</g,'')}". Try a fuller name and pick from the list.`:'Pick a player and enter a line.')+'</div>';return}
+  const cur=c.p.games.filter(g=>g[10]===0);
+  const avail=cur.filter(g=>g[3]>0);
+  const win=n=>hitStats(avail.slice(0,n),c.stat,c.line,c.over);
+  const rows=[['Last 5',win(5)],['Last 10',win(10)],['Last 20',win(20)],['Season',win(999)],
+    ['Home',hitStats(avail.filter(g=>g[2]),c.stat,c.line,c.over)],['Away',hitStats(avail.filter(g=>!g[2]),c.stat,c.line,c.over)]];
+  const s10=win(10);
+  let html=`<div class="card">${ph(c.name,'lg')}<b>${c.name}</b> <span class="tag">${c.p.team}</span> — ${c.over?'Over':'Under'} ${c.line} ${c.stat}
+  <table style="margin-top:8px"><tr><th>Sample</th><th>Hit rate</th><th>Avg</th></tr>
+  ${rows.map(([l,s])=>`<tr><td>${l}</td><td>${fmt(s)}</td><td>${s?s.avg.toFixed(1):'—'}</td></tr>`).join('')}</table>
+  ${s10?`<div class="bar" title="Last 10, newest first">${s10.hits.map(h=>`<i style="background:var(${h?'--g':'--r'})"></i>`).join('')}</div>`:''}</div>`;
+  if(c.opp){
+    const vs=c.p.games.filter(g=>g[1]===c.opp&&g[3]>0);
+    const s=hitStats(vs,c.stat,c.line,c.over);
+    html+=`<div class="card"><b>vs ${c.opp}</b> (last ${D.seasons.length} seasons)`;
+    if(!s) html+=`<div class="sub">No games found against ${c.opp}.</div>`;
+    else html+=`<div style="margin:6px 0">Averages <b>${s.avg.toFixed(1)}</b> ${c.stat} · hit rate ${fmt(s)}</div>${sample(s.n)}
+    <table><tr><th>Date</th><th>H/A</th><th>Min</th><th>${c.stat}</th><th></th></tr>
+    ${vs.slice(0,10).map(g=>{const v=val(g,c.stat),h=c.over?v>c.line:v<c.line;return `<tr><td>${g[0]}</td><td>${g[2]?'H':'A'}</td><td>${g[3]}</td><td>${v}</td><td class="${h?'g':'r'}">${h?'hit':'miss'}</td></tr>`}).join('')}</table>`;
+    html+='</div>';
+  } else html+='<div class="card sub">Pick an opponent to see head-to-head history.</div>';
+  html+=`<div class="card"><label>Price you pay for this side (¢ per $1 share)</label><div class="row"><input id="price" type="number" min="1" max="99" step="1" value="50"><button id="add">Add to slip</button></div><div class="sub" id="pm1" style="margin-top:8px">Pays 2.00× if it hits</div></div>`;
+  out.innerHTML=html;
+  $('price').oninput=()=>{const v=parseFloat($('price').value);$('pm1').textContent=v>=1&&v<=99?`Pays ${(100/v).toFixed(2)}× if it hits`:'Enter a price from 1 to 99'};
+  $('add').onclick=()=>{
+    const o=parseFloat($('price').value); if(!(o>=1&&o<=99)) return alert('Enter a price between 1 and 99 cents');
+    const vs=hitStats(c.p.games.filter(g=>g[1]===c.opp&&g[3]>0),c.stat,c.line,c.over);
+    slip.push({...c,price:o,p10:s10?s10.pct:null,pSeason:win(999)?win(999).pct:null,pVs:vs&&vs.n?vs.pct:null,nVs:vs?vs.n:0,team:c.p.team,p:undefined});
+    renderSlip();
+  };
+}
+const mult=c=>100/c;
+function renderSlip(){
+  const prevStake=$('stake')?$('stake').value:'10';
+  $('cnt').textContent=slip.length?slip.length+(slip.length>1?' LEGS':' LEG'):'YOUR SLIP';
+  $('slip').innerHTML=slip.length?slip.map((l,i)=>`<div class="leg">${ph(l.name)}<b>${l.name}</b> ${l.over?'O':'U'} ${l.line} ${l.stat} <span class="tag">${l.price}¢ · ${mult(l.price).toFixed(2)}×</span>
+  <button class="sm" style="float:right" onclick="slip.splice(${i},1);renderSlip()">✕</button>
+  <div class="sub" style="margin:2px 0 0">L10 ${l.p10==null?'—':Math.round(l.p10*100)+'%'} · season ${l.pSeason==null?'—':Math.round(l.pSeason*100)+'%'} · vs ${l.opp||'?'} ${l.pVs==null?'—':Math.round(l.pVs*100)+'% ('+l.nVs+'g)'}</div></div>`).join(''):'<div class="empty-slip"><div class="empty-icon">＋</div>Your slip is empty.<br>Analyze a player prop and add a leg.</div>';
+  if(!slip.length){$('sum').innerHTML='';return}
+  const d=slip.reduce((a,l)=>a*mult(l.price),1);
+  const impl=1/d;
+  const hist=k=>slip.every(l=>l[k]!=null)?slip.reduce((a,l)=>a*l[k],1):null;
+  const hs=hist('pSeason'),h10=hist('p10');
+  const teamCount={};slip.forEach(l=>teamCount[l.team]=(teamCount[l.team]||0)+1);
+  const corr=Object.values(teamCount).some(n=>n>1);
+  const same=slip.length!==new Set(slip.map(l=>l.name)).size;
+  $('sum').innerHTML=`<div class="summary">
+  <div class="summary-line"><span>Combined multiplier</span><span class="big">${d.toFixed(2)}×</span></div>
+  <div class="summary-line"><span>Combined price</span><b>${(100/d).toFixed(1)}¢ per share</b></div>
+  <div class="summary-line"><span>Market implies</span><b>${(impl*100).toFixed(1)}%</b></div>
+  <div class="summary-line"><span>History · season rate</span><b>${hs==null?'—':(hs*100).toFixed(1)+'%'}</b></div>
+  <div class="summary-line"><span>History · L10 rate</span><b>${h10==null?'—':(h10*100).toFixed(1)+'%'}</b></div>
+  <div class="payout-row"><div class="payout-box"><label>You pay $</label><input id="stake" type="number" value="${prevStake}"></div><div class="payout-box"><label>Payout if it hits</label><div class="big" id="pay"></div><div class="sub" id="prof"></div></div></div>
+  <div class="warn">Each share pays $1 if every leg hits and $0 if any leg misses. History % multiplies each leg as if independent. ${corr?'Some legs share a team, so they are likely correlated and this overstates your chance. ':''}${same?'You have two legs on the same player. ':''}Kalshi may price the combined bet differently than multiplying the legs, so check the price there before buying. Past hit rates don't predict the next game.</div></div>`;
+  const upd=()=>{const c=parseFloat($('stake').value||0),p=c*d;$('pay').textContent='$'+p.toFixed(2);$('prof').textContent='profit $'+(p-c).toFixed(2)+' · '+Math.round(p)+' shares'};
+  $('stake').oninput=upd;upd();
+}
+render();
+
+/* ---------- Today's slate ---------- */
+const ALIAS={POINTS:'PTS',PTS:'PTS',REBOUNDS:'REB',REB:'REB',ASSISTS:'AST',AST:'AST',THREES:'3PM','3PM':'3PM','3S':'3PM',PRA:'PRA','PTS+REB':'PTS+REB','PTS+AST':'PTS+AST','REB+AST':'REB+AST',PR:'PTS+REB',PA:'PTS+AST',RA:'REB+AST',STEALS:'STL',STL:'STL',BLOCKS:'BLK',BLK:'BLK'};
+const todayPairs=D.today||[];
+$('gsel').innerHTML=todayPairs.length?'<option value="">All games'+(D.todayDate?' · '+D.todayDate:'')+' ('+todayPairs.length+')</option>'+todayPairs.map(([a,h])=>`<option value="${a}|${h}">${a} @ ${h}</option>`).join(''):'<option value="">No games found. Re-run fetch_espn.py</option>';
+$('sstat').innerHTML=Object.keys(STATS).map(x=>`<option>${x}</option>`).join('');
+let board=[],uid=1;
+function parsePrice(x){let v=parseFloat(String(x).trim().toLowerCase().replace(/[$¢c\s]/g,''));if(isNaN(v))return null;if(v>0&&v<1)v*=100;return v>=1&&v<=99?Math.round(v*10)/10:null}
+function resolveName(q){q=norm(q);if(!q)return null;const e=names.find(n=>norm(n)===q);if(e)return e;const p=names.filter(n=>norm(n).includes(q));return p.length===1?p[0]:null}
+function defLine(n,stat){const g=P[n].games.filter(x=>x[10]===0&&x[3]>0);if(!g.length)return 0.5;return Math.floor(g.reduce((a,x)=>a+val(x,stat),0)/g.length)+0.5}
+const mpgOf=n=>{const g=P[n].games.filter(x=>x[10]===0&&x[3]>0);return g.length?g.reduce((a,x)=>a+x[3],0)/g.length:0};
+function calc(r){
+  const p=P[r.name],g=p.games.filter(x=>x[3]>0),cur=g.filter(x=>x[10]===0);
+  const opp=tonightOpp(p.team);
+  return{opp,l10:hitStats(cur.slice(0,10),r.stat,r.line,r.over),sn:hitStats(cur,r.stat,r.line,r.over),vs:opp?hitStats(g.filter(x=>x[1]===opp),r.stat,r.line,r.over):null,avg:cur.slice(0,10).length?cur.slice(0,10).reduce((a,x)=>a+val(x,r.stat),0)/cur.slice(0,10).length:0};
+}
+const pc=s=>s?`<b class="${cls(s.pct)}">${Math.round(s.pct*100)}%</b> <span class="sub">${s.h}/${s.n}</span>`:'—';
+
+/* game -> team -> player pickers */
+function fillTeams(){
+  const gs=$('gsel').value;let list=[];
+  if(todayPairs.length)(gs?[gs.split('|')]:todayPairs).forEach(([a,h])=>{list.push([a,h],[h,a])});
+  else list=teams.map(t=>[t,'']);
+  list=list.filter(([t])=>teams.includes(t)).sort((x,y)=>x[0].localeCompare(y[0]));
+  $('tsel').innerHTML='<option value="">'+(list.length?'Pick a team…':'No teams')+'</option>'+list.map(([t,o])=>`<option value="${t}">${t}${o?' vs '+o:''}</option>`).join('');
+  fillPlayers();
+}
+function fillPlayers(){
+  const t=$('tsel').value;
+  const list=t?names.filter(n=>P[n].team===t).sort((a,b)=>mpgOf(b)-mpgOf(a)):[];
+  $('psel').innerHTML='<option value="">'+(t?'Pick a player…':'Pick a team first')+'</option>'+list.map(n=>`<option value="${n}">${n} · ${mpgOf(n).toFixed(0)} min</option>`).join('');
+  $('psel').disabled=!t;$('addrot').disabled=!t;
+}
+function addRow(name,stat,over,line,price,guess){
+  const ex=board.find(r=>r.name===name&&r.stat===stat&&r.over===over);
+  if(ex){ex.line=line;ex.price=price;ex.guess=guess;return ex}
+  const r={uid:uid++,name,stat,over,line,price,guess};board.push(r);return r;
+}
+function addPlayer(n){
+  const stat=$('sstat').value,over=$('sou').value==='o';
+  if(board.some(r=>r.name===n&&r.stat===stat&&r.over===over))return;
+  addRow(n,stat,over,defLine(n,stat),50,true);
+}
+$('gsel').addEventListener('input',fillTeams);
+$('tsel').addEventListener('input',fillPlayers);
+$('psel').addEventListener('input',()=>{const n=$('psel').value;if(!n)return;addPlayer(n);$('psel').value='';renderSlate()});
+$('addrot').addEventListener('click',()=>{
+  const t=$('tsel').value;if(!t)return;
+  names.filter(n=>P[n].team===t&&mpgOf(n)>=20).sort((a,b)=>mpgOf(b)-mpgOf(a)).slice(0,10).forEach(addPlayer);
+  renderSlate();
+});
+$('clearb').addEventListener('click',()=>{board=[];renderSlate()});
+
+/* board table */
+function fill(r){
+  const tr=document.querySelector(`#stbl tr[data-u="${r.uid}"]`);if(!tr)return;
+  const c=calc(r);
+  tr.querySelector('.pm').textContent=r.price>=1&&r.price<=99?(100/r.price).toFixed(2)+'×':'—';
+  tr.querySelector('.l10').innerHTML=pc(c.l10);tr.querySelector('.sn').innerHTML=pc(c.sn);
+  tr.querySelector('.vs').innerHTML=c.opp?pc(c.vs)+(c.vs&&c.vs.n<4?' <span class="warn" title="small sample">!</span>':''):'—';
+}
+function renderSlate(){
+  if(!board.length){$('stbl').innerHTML='<tr><td class="sub" style="padding:16px 4px">Nothing on the board yet. Pick a game, a team, then a player, or paste lines above.</td></tr>';return}
+  $('stbl').innerHTML='<tr><th>Player</th><th>Stat</th><th>Side</th><th>Line</th><th>L10 avg</th><th>L10</th><th>Season</th><th>vs opp</th><th>Price ¢</th><th>Pays</th><th></th><th></th></tr>'+
+  board.map(r=>{const p=P[r.name],c=calc(r);
+    return `<tr data-u="${r.uid}"><td>${ph(r.name)}<b>${r.name}</b> <span class="tag">${p.team}${c.opp?' vs '+c.opp:''}</span></td>
+    <td><select class="rs">${Object.keys(STATS).map(x=>`<option${x===r.stat?' selected':''}>${x}</option>`).join('')}</select></td>
+    <td><select class="ro"><option value="o"${r.over?' selected':''}>Over</option><option value="u"${r.over?'':' selected'}>Under</option></select></td>
+    <td><input class="ln" type="number" step="0.5" value="${r.line}"></td><td>${c.avg.toFixed(1)}</td><td class="l10"></td><td class="sn"></td><td class="vs"></td>
+    <td><input class="od" type="number" min="1" max="99" step="1" value="${r.price}"></td><td class="pm"></td><td><button class="ad">Add</button></td><td><button class="sm rm" title="Remove from board">✕</button></td></tr>`}).join('');
+  board.forEach(fill);
+}
+const rowOf=el=>{const tr=el.closest('tr[data-u]');return tr?board.find(r=>r.uid===+tr.dataset.u):null};
+$('stbl').addEventListener('input',e=>{
+  if(e.target.tagName!=='INPUT')return;const r=rowOf(e.target);if(!r)return;
+  if(e.target.classList.contains('ln')){r.line=parseFloat(e.target.value);r.guess=false}
+  if(e.target.classList.contains('od'))r.price=parseFloat(e.target.value);
+  if(!isNaN(r.line))fill(r);
+});
+$('stbl').addEventListener('change',e=>{
+  const r=rowOf(e.target);if(!r)return;
+  if(e.target.classList.contains('rs')){r.stat=e.target.value;if(r.guess)r.line=defLine(r.name,r.stat);renderSlate()}
+  if(e.target.classList.contains('ro')){r.over=e.target.value==='o';renderSlate()}
+});
+$('stbl').addEventListener('click',e=>{
+  const r=rowOf(e.target);if(!r)return;
+  if(e.target.classList.contains('rm')){board=board.filter(x=>x!==r);renderSlate();return}
+  if(!e.target.classList.contains('ad'))return;
+  if(isNaN(r.line)||!(r.price>=1&&r.price<=99))return alert('Check the line, and enter a price between 1 and 99 cents');
+  slip.push(rowLeg(r));renderSlip();
+});
+
+/* paste lines */
+$('parse').addEventListener('click',()=>{
+  const bad=[];let added=0;
+  $('paste').value.split('\n').forEach((ln,i)=>{
+    if(!ln.trim())return;
+    const f=ln.split(/[,\t]/).map(x=>x.trim()).filter(Boolean);
+    const name=resolveName(f[0]||''),stat=ALIAS[(f[1]||'').toUpperCase().replace(/\s/g,'')],line=parseFloat(f[2]);
+    if(!name||!stat||isNaN(line)){bad.push(i+1);return}
+    let price=50,over=true,badP=false;
+    f.slice(3).forEach(x=>{if(/^(u|under)$/i.test(x))over=false;else if(/^(o|over)$/i.test(x))over=true;else{const p=parsePrice(x);if(p==null)badP=true;else price=p}});
+    if(badP){bad.push(i+1);return}
+    addRow(name,stat,over,line,price,false);added++;
+  });
+  $('pmsg').textContent=`${added} loaded`+(bad.length?` · couldn't read line${bad.length>1?'s':''} ${bad.join(', ')}`:'');
+  renderSlate();
+});
+fillTeams();renderSlate();
+
+/* ---------- Optimizer ---------- */
+function rowLeg(r){const c=calc(r);return{name:r.name,stat:r.stat,over:r.over,line:r.line,price:r.price,opp:c.opp,team:P[r.name].team,p10:c.l10?c.l10.pct:null,pSeason:c.sn?c.sn.pct:null,pVs:c.vs&&c.vs.n?c.vs.pct:null,nVs:c.vs?c.vs.n:0}}
+function legProb(r){
+  const c=calc(r);if(!c.sn||!c.sn.n)return null;
+  const parts=[];
+  if(c.l10&&c.l10.n)parts.push([c.l10.pct,0.35*Math.min(c.l10.n,10)/10]);
+  parts.push([c.sn.pct,0.45*Math.min(c.sn.n,30)/30]);
+  if(c.vs&&c.vs.n)parts.push([c.vs.pct,0.20*Math.min(c.vs.n,6)/6]);
+  const w=parts.reduce((a,x)=>a+x[1],0),p=parts.reduce((a,x)=>a+x[0]*x[1],0)/w;
+  return Math.min(.98,Math.max(.02,(p*c.sn.n+0.5*4)/(c.sn.n+4)));
+}
+/* pick at most one leg per group (player, or team when avoiding same-team legs),
+   at most K legs, product of multipliers (100/price) >= X, maximizing the product of probabilities */
+function solve(pool,X,K,byTeam){
+  const SC=Math.min(1000,Math.floor(2500/Math.log(X))),cap=Math.ceil(Math.log(X)*SC),B=cap+1,NEG=-1e18,gm=new Map();
+  pool.forEach(it=>{const k=byTeam?P[it.r.name].team:it.r.name;if(!gm.has(k))gm.set(k,[]);gm.get(k).push(it)});
+  const groups=[...gm.values()],G=groups.length,W=(K+1)*B;
+  let cur=new Float64Array(W).fill(NEG);cur[0]=0;
+  const ch=[],pb=[];
+  for(let g=0;g<G;g++){
+    const nx=new Float64Array(W).fill(NEG),c=new Int16Array(W).fill(-2),pv=new Int16Array(W);
+    const legs=groups[g].map(it=>({it,ld:Math.floor(Math.log(100/it.r.price)*SC),lg:Math.log(it.p)}));
+    for(let k=0;k<=K;k++)for(let b=0;b<=cap;b++){
+      const v=cur[k*B+b];if(v<=NEG/2)continue;
+      const i0=k*B+b;if(v>nx[i0]){nx[i0]=v;c[i0]=-1;pv[i0]=b}
+      if(k<K)legs.forEach((L,j)=>{const nb=Math.min(cap,b+L.ld),i1=(k+1)*B+nb,nv=v+L.lg;if(nv>nx[i1]){nx[i1]=nv;c[i1]=j;pv[i1]=b}});
+    }
+    cur=nx;ch.push(c);pb.push(pv);
+  }
+  let bk=-1,bv=NEG;
+  for(let k=1;k<=K;k++){const v=cur[k*B+cap];if(v>bv){bv=v;bk=k}}
+  if(bk<0)return null;
+  const out=[];let k=bk,b=cap;
+  for(let g=G-1;g>=0;g--){const i=k*B+b,c=ch[g][i];if(c>=0){out.push(groups[g][c]);k--}b=pb[g][i]}
+  const dec=out.reduce((a,it)=>a*(100/it.r.price),1);
+  if(dec<X-1e-9)return null;
+  return{legs:out.reverse(),dec,prob:Math.exp(bv)};
+}
+let lastOpt=null;
+function runOpt(){
+  const X=parseFloat($('optx').value),K=+$('optk').value,avoid=$('optteam').value==='avoid',o=$('optout');
+  const msg=t=>{o.innerHTML=`<div class="opt-msg">${t}</div>`;lastOpt=null};
+  if(!(X>1))return msg('Enter a target multiplier above 1, like 5.');
+  const valid=board.filter(r=>!isNaN(r.line)&&r.price>=1&&r.price<=99),real=valid.filter(r=>!r.guess);
+  const pool=(real.length>=2?real:valid).map(r=>({r,p:legProb(r)})).filter(x=>x.p!=null);
+  if(pool.length<2)return msg('Add at least 2 players to the board first (pick them above, or paste your lines).');
+  let res=solve(pool,X,K,avoid),note='';
+  if(!res&&avoid){res=solve(pool,X,K,false);if(res)note='To reach that multiplier I had to use more than one leg from the same team. Those legs are correlated, so the hit chance below is probably too high.'}
+  if(!res)return msg(`Can't reach ${X}× with ${K} legs or fewer from this board. Try more legs, a lower target, or add more lines.`);
+  lastOpt=res;
+  const impl=1/res.dec,guess=res.legs.some(it=>it.r.guess);
+  o.innerHTML=`<div class="opt-res">
+   <table><tr><th>Player</th><th>Pick</th><th>Price</th><th>Pays</th><th>Est. hit</th></tr>
+   ${res.legs.map(it=>`<tr><td>${ph(it.r.name)}<b>${it.r.name}</b> <span class="tag">${P[it.r.name].team}</span></td><td>${it.r.over?'O':'U'} ${it.r.line} ${it.r.stat}</td><td>${it.r.price}¢</td><td>${(100/it.r.price).toFixed(2)}×</td><td><b class="${cls(it.p)}">${Math.round(it.p*100)}%</b></td></tr>`).join('')}</table>
+   <div class="summary-line"><span>Combined multiplier</span><span class="big">${res.dec.toFixed(2)}×</span></div>
+   <div class="summary-line"><span>Combined price</span><b>${(100/res.dec).toFixed(1)}¢ per share</b></div>
+   <div class="summary-line"><span>Estimated hit chance</span><b class="${cls(res.prob)}">${(res.prob*100).toFixed(1)}%</b></div>
+   <div class="summary-line"><span>Market implies</span><b>${(impl*100).toFixed(1)}%</b></div>
+   ${note?`<div class="warn">${note}</div>`:''}
+   ${guess?'<div class="warn">Some of these legs use pre-filled lines, which are guesses from season averages. Enter the real lines for a meaningful result.</div>':''}
+   <div class="warn">The hit chance blends last-10, season, and head-to-head results and multiplies the legs as if independent. It describes past results, not a forecast.</div>
+   <button id="optadd" class="action-btn" style="margin-top:12px">Add these ${res.legs.length} legs to slip</button></div>`;
+  $('optadd').onclick=()=>{res.legs.forEach(it=>slip.push(rowLeg(it.r)));renderSlip()};
+}
+$('optgo').addEventListener('click',runOpt);
+</script>
+</body>
+</html>
