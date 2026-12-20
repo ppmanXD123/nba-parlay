@@ -150,6 +150,25 @@ for si in range(1, len(SEASONS)):
             all_games[pid].extend(games)
 
 # 3b. injury report
+BODY = ["knee", "ankle", "achilles", "calf", "hamstring", "quad", "groin", "hip", "back", "foot", "toe", "heel",
+        "shin", "thigh", "shoulder", "elbow", "wrist", "hand", "finger", "thumb", "neck", "rib", "head",
+        "concussion", "illness", "rest", "reconditioning", "personal", "suspension", "surgery"]
+
+
+def short_body(det, note, status):
+    """A one-word reason like 'Toe' or 'Knee' for the compact injury lists."""
+    import re
+    for key in ("type", "location"):
+        v = str(det.get(key) or "").strip()
+        if 0 < len(v) <= 18 and v.lower() not in ("injury", "other", "undisclosed"):
+            return v[:1].upper() + v[1:]
+    text = f"{note} {status}".lower()
+    for w in BODY:
+        if re.search(r"\b" + w, text):
+            return w.capitalize()
+    return ""
+
+
 def parse_injuries(d):
     """-> ({athlete_id: info}, {name: info}) where info = {"s": status, "n": note}"""
     by_id, by_name = {}, {}
@@ -164,7 +183,7 @@ def parse_injuries(d):
                 str(x) for x in [det.get("type"), det.get("location"), det.get("detail")] if x) or ""
             if not status or not (name or ath.get("id")):
                 continue
-            info = {"s": str(status)[:30], "n": str(note)[:160]}
+            info = {"s": str(status)[:30], "n": str(note)[:400], "b": short_body(det, str(note), str(status))}
             if ath.get("id") is not None:
                 by_id[str(ath["id"])] = info
             if name:
