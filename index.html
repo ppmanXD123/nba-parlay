@@ -137,6 +137,22 @@ textarea{width:100%;font:inherit;background:#0b1118;border:1px solid #2b3948;col
 .inj-row .meta{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--mute);margin-top:1px;white-space:nowrap}.inj-row .meta .tl{width:15px;height:15px}
 .inj-row .meta .inj{margin:0 0 0 2px}.inj-row .bd{color:var(--tx);font-weight:600}
 .inj-banner .why{margin:7px 0 6px;color:var(--tx);opacity:.9;line-height:1.5}
+
+/* ---- round 5 ---- */
+.an-f{grid-template-columns:repeat(3,minmax(110px,1fr))}
+.live-panel{padding-bottom:12px}.live-panel .panel-head{margin-bottom:12px}
+.live-badge{display:inline-flex;align-items:center;gap:7px;font-size:11px;color:var(--mute);font-weight:600}
+.live-list{max-height:calc(100vh - 170px);overflow-y:auto;padding-right:3px}
+.lg{background:#0b1118;border:1px solid var(--bd);border-radius:12px;padding:10px 13px;margin-bottom:9px}.lg.in{border-color:#6b3434;background:linear-gradient(160deg,#1a1114,#0b1118)}
+.lg-top{display:flex;align-items:center;justify-content:space-between;font-size:10px;letter-spacing:.1em;text-transform:uppercase;font-weight:800;color:var(--mute);margin-bottom:5px}.lg.in .lg-top{color:var(--r)}
+.lg-row{display:flex;align-items:center;gap:9px;padding:3px 0}.lg-row .tl{width:26px;height:26px}.lg-row b{font-size:13px}.lg-row .rec{color:var(--mute);font-size:11px}
+.lg-row em{margin-left:auto;font-style:normal;font-size:20px;font-weight:850;font-variant-numeric:tabular-nums;color:var(--mute)}.lg-row.lead em{color:var(--tx)}
+.rd{width:8px;height:8px;border-radius:50%;background:var(--r);display:inline-block;animation:pulse 1.4s ease-in-out infinite}
+@keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.35;transform:scale(.8)}}
+.res-k{font-size:12px;color:var(--ac);margin-top:3px}
+.kal-line{margin-top:12px;font-size:12px;color:var(--mute);display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.kchip{background:rgba(182,243,107,.12);border:1px solid #3c5a34;color:var(--ac);border-radius:99px;padding:2px 9px;font-size:11px;font-weight:700}.kno{color:var(--y)}
+.inj-panel .sub{margin-bottom:4px}
 </style>
 </head>
 <body>
@@ -171,21 +187,21 @@ textarea{width:100%;font:inherit;background:#0b1118;border:1px solid #2b3948;col
         <div class="field"><label>Same-team legs</label><div id="oteam"></div></div>
       </div>
       <div class="chips" id="ostats"><span>Stats</span></div>
-      <div class="inj-board">
-        <div class="inj-head"><b>Injury report</b><label class="chip"><input type="checkbox" id="oskipq">Also skip questionable players</label></div>
-        <div class="sub">Players listed Out are always skipped. Questionable and day-to-day players are flagged.</div>
-        <div id="injbody"></div>
-      </div>
       <button id="optgo" class="action-btn" style="width:auto;padding:11px 22px;margin-top:18px">Optimize</button>
-      <div class="sub" style="margin-top:10px">For each player it finds the highest line he has still been clearing at your confidence level, then builds the most likely slip from those. No lines or prices to enter.</div>
+      <div class="sub" style="margin-top:10px">For each player Kalshi lists, it finds the highest of Kalshi's own lines he has still been clearing at your confidence level, then builds the most likely slip from those. Players Kalshi doesn't list are left out.</div>
       <div id="optout"></div>
     </section>
+
+    <section class="panel inj-panel">
+      <div class="panel-head"><b>Injury report</b><span class="panel-kicker">WHO'S OUT OR QUESTIONABLE</span></div>
+      <div class="sub">Follows the days you picked above. The optimizer always skips players listed Out. Tap a name for the full reason and their stats.</div>
+      <div id="injbody"></div>
+    </section>
   </main>
-  <aside class="slip-col"><div class="slip-sticky"><section class="panel slip-panel">
-    <div class="panel-head slip-title"><strong>Parlay builder</strong><span class="count" id="cnt">YOUR SLIP</span></div>
-    <div id="slip"><div class="empty-slip"><div class="empty-icon">＋</div>Your slip is empty.<br>Open a player and add a line, or run the optimizer.</div></div>
-    <div id="sum"></div>
-  </section><div class="sub" style="padding:0 5px;line-height:1.6">Historical results are descriptive, not predictive. Check injuries and lineup news before betting.</div></div></aside>
+  <aside class="slip-col"><div class="slip-sticky"><section class="panel slip-panel live-panel">
+    <div class="panel-head"><strong>Live scores</strong><span class="live-badge"><i class="live-dot"></i><span id="liveAge">Loading…</span></span></div>
+    <div id="live" class="live-list"><div class="sub">Loading…</div></div>
+  </section></div></aside>
 </div>
 </div>
 
@@ -264,11 +280,19 @@ function estP(c){
   return Math.min(.98,Math.max(.02,(p*c.sn.n+2)/(c.sn.n+4)));
 }
 function defLine(n,stat){const g=curG(n);return g.length?Math.floor(mean(g.map(x=>val(x,stat))))+.5:.5}
-/* meta = {opp, d, home} describes which game the leg is for */
-function makeLeg(n,stat,line,over,meta){
-  meta=meta||(()=>{const g=gamesOfTeam(P[n].team)[0];return g?{opp:g.opp,d:g.d,home:g.home}:{opp:'',d:'',home:null}})();
-  const c=calc(n,stat,line,over,meta.opp);
-  return{name:n,stat,over,line,opp:meta.opp,d:meta.d||'',home:meta.home,team:P[n].team,p10:c.l10?c.l10.pct:null,pSeason:c.sn?c.sn.pct:null,pVs:c.vs&&c.vs.n?c.vs.pct:null,nVs:c.vs?c.vs.n:0,est:estP(c)};
+/* ---------- Kalshi: which players, stats and lines Kalshi lists for each game, with prices in cents ---------- */
+const KAL=D.kalshi||{},KMAP={};
+Object.keys(KAL).forEach(d=>Object.keys(KAL[d]).forEach(nm=>{(KMAP[d]=KMAP[d]||{})[norm(nm)]=KAL[d][nm]}));
+const kalOn=()=>Object.keys(KAL).length>0;
+const KSTATS=['PTS','REB','AST','3PM'];
+const kalFor=(n,d,stat)=>{const m=KMAP[d]&&KMAP[d][norm(n)],s=m&&m[stat];return s&&Object.keys(s).length?s:null};
+const kalStatsFor=(n,d)=>KSTATS.filter(s=>kalFor(n,d,s));
+const kfmt=c=>c>=1&&c<=99?`${c}¢ <span class="sub">· ${(100/c).toFixed(2)}×</span>`:'—';
+function defLineK(n,stat,d){
+  const ks=kalFor(n,d,stat);if(!ks)return defLine(n,stat);
+  const avg=mean(curG(n).map(g=>val(g,stat)));
+  const N=Object.keys(ks).map(Number).reduce((best,x)=>Math.abs(x-.5-avg)<Math.abs(best-.5-avg)?x:best);
+  return N-.5;
 }
 
 /* ---------- custom dropdowns (so they can show logos and photos) ---------- */
@@ -394,7 +418,7 @@ const avgCell=(gs,k)=>gs.length?mean(gs.map(g=>sumK(g,AVGK[k]))).toFixed(1):'—
 function openPlayer(n,d){
   if(!P[n])return;
   const games=gamesOfTeam(P[n].team);let gi=d?games.findIndex(g=>g.d===d):0;if(gi<0)gi=0;
-  pm={name:n,stat:'PTS',over:true,line:defLine(n,'PTS'),games,gi};
+  pm={name:n,stat:'PTS',over:true,line:defLineK(n,'PTS',games[gi]?games[gi].d:''),games,gi};
   renderProfile();$('pmodal').hidden=false;$('pmodal').scrollTop=0;document.body.style.overflow='hidden';
 }
 function closePlayer(){$('pmodal').hidden=true;document.body.style.overflow=''}
@@ -421,6 +445,7 @@ function renderProfile(){
     </div>
   </div>
   ${pm.games.length>1?`<div class="gchips">${pm.games.map((g,i)=>`<button class="gchip${i===pm.gi?' on':''}" data-gi="${i}">${tlogo(g.opp)}<span>${shortDay(g.d)}</span><small>${g.home?'vs':'at'} ${g.opp}</small></button>`).join('')}</div>`:''}
+  ${gm&&kalOn()?`<div class="kal-line">${kalStatsFor(n,pm.d).length?'On Kalshi for this game: '+kalStatsFor(n,pm.d).map(s=>`<span class="kchip">${s}</span>`).join(''):'<span class="kno">No Kalshi markets for this player in this game</span>'}</div>`:''}
   ${p.inj?`<div class="inj-banner inj${injLevel(n)}"><span class="inj inj${injLevel(n)}" style="margin:0">${esc(p.inj.s)}</span>${injShort(n)?` <b>- ${esc(injShort(n))}</b>`:''}${p.inj.n?`<div class="why">${esc(p.inj.n)}</div>`:''}<span>Injury report as of ${esc(D.updated)}</span></div>`:''}
   ${outLine(p.team,n)?`<div class="out-line">Teammates on the injury report: ${outLine(p.team,n)}</div>`:''}${opp&&outLine(opp)?`<div class="out-line">${opp} injury report: ${outLine(opp)}</div>`:''}
   <div class="pm-sec">Averages</div>
@@ -431,7 +456,6 @@ function renderProfile(){
     <div class="field"><label>Stat</label><div id="pstat"></div></div>
     <div class="field"><label>Side</label><div id="pside"></div></div>
     <div class="field"><label for="pline">Line</label><input id="pline" type="number" step="0.5" value="${pm.line}"></div>
-    <div class="field"><button id="padd" class="action-btn">Add to slip</button></div>
   </div>
   <div id="pres"></div>
   <div class="pm-sec">Last 10 games</div>
@@ -439,14 +463,11 @@ function renderProfile(){
   ${opp?`<div class="pm-sec">Against ${opp} (last ${D.seasons.length} seasons)</div>
   <div class="pm-scroll"><table class="pm-t">${logHead}${vsG.slice(0,10).map(logRow).join('')||`<tr><td colspan="10" class="sub">No games found against ${opp}.</td></tr>`}</table></div>${vsG.length&&vsG.length<4?'<div class="warn">Small sample: only '+vsG.length+' game'+(vsG.length>1?'s':'')+' against this team.</div>':''}`:''}`;
   cleanDDs();
-  makeSelect($('pstat'),Object.keys(STATS).map(s=>[s,s]),pm.stat,v=>{pm.stat=v;pm.line=defLine(pm.name,v);$('pline').value=pm.line;renderAnalyzer()});
+  makeSelect($('pstat'),Object.keys(STATS).map(s=>[s,s]),pm.stat,v=>{pm.stat=v;pm.line=defLineK(pm.name,v,pm.d);$('pline').value=pm.line;renderAnalyzer()});
   makeSelect($('pside'),[['o','Over'],['u','Under']],pm.over?'o':'u',v=>{pm.over=v==='o';renderAnalyzer()});
   $('pline').oninput=()=>{pm.line=parseFloat($('pline').value);renderAnalyzer()};
-  const meta=()=>({opp:pm.opp,d:pm.d,home:pm.home});
-  $('padd').onclick=()=>{if(isNaN(pm.line))return;addLeg(makeLeg(pm.name,pm.stat,pm.line,pm.over,meta()));$('padd').textContent='Added ✓';setTimeout(()=>{const b=$('padd');if(b)b.textContent='Add to slip'},1200)};
   $('pres').onclick=e=>{
     const tr=e.target.closest('tr[data-n]');if(!tr)return;const N=+tr.dataset.n;
-    if(e.target.classList.contains('tadd')){addLeg(makeLeg(pm.name,pm.stat,N-.5,pm.over,meta()));e.target.textContent='Added ✓';return}
     pm.line=N-.5;$('pline').value=pm.line;renderAnalyzer();
   };
   renderAnalyzer();
@@ -461,6 +482,7 @@ function renderAnalyzer(){
   const last=cur.slice(0,10).reverse(),vals=last.map(g=>val(g,pm.stat)),maxv=Math.max(...vals,pm.line,1);
   const a=mean(cur.map(g=>val(g,pm.stat))),step=a<6?1:a<15?2:5;
   let Ns=[];for(let N=Math.max(step,Math.floor(a*.6/step)*step);N<=a*1.7+step&&Ns.length<10;N+=step)Ns.push(N);
+  const ks=kalFor(n,pm.d,pm.stat);if(ks)Ns=Object.keys(ks).map(Number).sort((x,y)=>x-y);
   out.innerHTML=`
   <div class="splits">${cells.map(([l,s])=>`<div class="split"><small>${l}</small>${pcell(s)}</div>`).join('')}
     <div class="split est"><small>Model estimate</small><b class="${est==null?'':cls(est)}">${est==null?'—':Math.round(est*100)+'%'}</b></div></div>
@@ -468,50 +490,54 @@ function renderAnalyzer(){
   <div class="bars"><div class="ln" style="bottom:${pm.line/maxv*100}px"></div>${last.map((g,i)=>{const v=vals[i],h=pm.over?v>pm.line:v<pm.line;return `<div class="b" title="${g[0]} ${g[2]?'vs':'@'} ${g[1]}: ${v}"><span>${v}</span><i class="${h?'hg':'hr'}" style="height:${v/maxv*100}px"></i></div>`}).join('')}</div>`:''}
   ${c.vs&&c.vs.n&&c.vs.n<4?`<div class="warn">Only ${c.vs.n} game${c.vs.n>1?'s':''} against ${c.opp}, so treat that number loosely.</div>`:''}
   <div class="pm-sec" style="margin-top:18px">Hit rate by line · tap a row to use it</div>
-  <div class="pm-scroll"><table class="pm-t"><tr><th>${pm.over?'Over (N+)':'Under'}</th><th>Season</th><th>Last 10</th><th>${c.opp?'vs '+c.opp:'vs opp'}</th><th>Estimate</th><th></th></tr>
-  ${Ns.map(N=>{const cc=calc(n,pm.stat,N-.5,pm.over,pm.opp),e=estP(cc);return `<tr data-n="${N}" class="${Math.abs(pm.line-(N-.5))<1e-9?'sel':''}"><td><b>${pm.over?N+'+':'Under '+N}</b></td><td>${pcell(cc.sn)}</td><td>${pcell(cc.l10)}</td><td>${c.opp?pcell(cc.vs):'—'}</td><td>${e==null?'—':'<b class="'+cls(e)+'">'+Math.round(e*100)+'%</b>'}</td><td><button class="sm tadd">Add</button></td></tr>`}).join('')}</table></div>`;
+  <div class="pm-scroll"><table class="pm-t"><tr><th>${pm.over?'Over (N+)':'Under'}</th><th>Season</th><th>Last 10</th><th>${c.opp?'vs '+c.opp:'vs opp'}</th><th>Estimate</th>${ks?'<th>Kalshi price</th>':''}</tr>
+  ${Ns.map(N=>{const cc=calc(n,pm.stat,N-.5,pm.over,pm.opp),e=estP(cc);return `<tr data-n="${N}" class="${Math.abs(pm.line-(N-.5))<1e-9?'sel':''}"><td><b>${pm.over?N+'+':'Under '+N}</b></td><td>${pcell(cc.sn)}</td><td>${pcell(cc.l10)}</td><td>${c.opp?pcell(cc.vs):'—'}</td><td>${e==null?'—':'<b class="'+cls(e)+'">'+Math.round(e*100)+'%</b>'}</td>${ks?`<td>${kfmt(pm.over?ks[N]:100-ks[N])}</td>`:''}</tr>`}).join('')}</table></div>${ks?`<div class="sub" style="margin-top:8px">Kalshi's current asking prices. Over is the Yes side of the "N+" market and Under is the No side.</div>`:''}`;
 }
 
-/* ---------- slip ---------- */
-let slip=[];
-const legWhen=l=>(l.d?shortDay(l.d)+' · ':'')+(l.opp?(l.home===false?'at ':'vs ')+l.opp:'');
-function addLeg(l){
-  if(slip.some(x=>x.name===l.name&&x.stat===l.stat&&x.over===l.over&&x.line===l.line&&x.d===l.d))return;
-  slip.push(l);renderSlip();
+/* ---------- live scores (ESPN scoreboard; refreshes by itself every 30 seconds) ---------- */
+const FIXAB={GS:'GSW',NY:'NYK',SA:'SAS',NO:'NOP',UTAH:'UTA',WSH:'WAS'};
+const fixAb=a=>FIXAB[a]||a;
+const liveTime=iso=>{try{return new Date(iso).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',timeZone:'America/New_York'})+' ET'}catch(e){return ''}};
+function renderLive(events){
+  const list=events.map(ev=>{
+    const comp=(ev.competitions||[])[0]||{},cs=comp.competitors||[],st=(ev.status&&ev.status.type)||{};
+    const away=cs.find(c=>c.homeAway==='away')||cs[0]||{},home=cs.find(c=>c.homeAway==='home')||cs[1]||{};
+    return{state:st.state||'pre',detail:st.shortDetail||st.detail||'',date:ev.date||'',away,home};
+  });
+  const rank={in:0,pre:1,post:2};
+  list.sort((a,b)=>(rank[a.state]-rank[b.state])||String(a.date).localeCompare(String(b.date)));
+  if(!list.length){$('live').innerHTML='<div class="sub" style="padding:6px 2px">No games on the schedule right now.</div>';return}
+  const row=(c,lead,show)=>{const t=c.team||{},ab=fixAb(t.abbreviation||'');const logo=t.logo?`<img class="tl" src="${esc(t.logo)}" alt="" loading="lazy" onerror="this.style.display='none'">`:tlogo(ab);const rec=(c.records&&c.records[0]&&c.records[0].summary)||'';return `<div class="lg-row${lead?' lead':''}">${logo}<b>${esc(ab)}</b><span class="rec">${esc(rec)}</span><em>${show?esc(c.score||'0'):''}</em></div>`};
+  $('live').innerHTML=list.map(g=>{
+    const show=g.state!=='pre',a=+g.away.score||0,h=+g.home.score||0,status=g.state==='pre'?liveTime(g.date):g.detail;
+    return `<div class="lg ${g.state}"><div class="lg-top"><span>${esc(status)}</span>${g.state==='in'?'<i class="rd"></i>':''}</div>${row(g.away,show&&a>h,show)}${row(g.home,show&&h>a,show)}</div>`}).join('');
 }
-$('slip').addEventListener('click',e=>{const b=e.target.closest('.rmleg');if(b){slip.splice(+b.dataset.i,1);renderSlip()}});
-function renderSlip(){
-  const prevStake=$('stake')?$('stake').value:'10',prevMult=$('kmult')?$('kmult').value:'';
-  $('cnt').textContent=slip.length?slip.length+(slip.length>1?' LEGS':' LEG'):'YOUR SLIP';
-  $('slip').innerHTML=slip.length?slip.map((l,i)=>`<div class="leg"><button class="sm rmleg" data-i="${i}">✕</button>${ph(l.name)}${nameLink(l.name,l.d)} ${tlogo(l.team,'tl-s')}<span class="tag">${l.team}</span>${injBadge(l.name)}
-    <div class="sub">${l.over?'Over':'Under'} ${l.line} ${l.stat} · model ${l.est==null?'—':Math.round(l.est*100)+'%'}<br>${legWhen(l)?legWhen(l)+'<br>':''}L10 ${l.p10==null?'—':Math.round(l.p10*100)+'%'} · season ${l.pSeason==null?'—':Math.round(l.pSeason*100)+'%'} · vs ${l.opp||'?'} ${l.pVs==null?'—':Math.round(l.pVs*100)+'% ('+l.nVs+'g)'}</div></div>`).join(''):'<div class="empty-slip"><div class="empty-icon">＋</div>Your slip is empty.<br>Open a player and add a line, or run the optimizer.</div>';
-  if(!slip.length){$('sum').innerHTML='';return}
-  const all=slip.every(l=>l.est!=null),pr=all?slip.reduce((a,l)=>a*l.est,1):null;
-  const hist=k=>slip.every(l=>l[k]!=null)?slip.reduce((a,l)=>a*l[k],1):null,hs=hist('pSeason'),h10=hist('p10');
-  const tc={};slip.forEach(l=>{const k=l.team+'|'+l.d;tc[k]=(tc[k]||0)+1});
-  const hurt=slip.filter(l=>injLevel(l.name)>=1),corr=Object.values(tc).some(x=>x>1),same=slip.length!==new Set(slip.map(l=>l.name+'|'+l.d)).size;
-  $('sum').innerHTML=`<div class="summary">
-  <div class="summary-line"><span>Estimated hit chance</span><span class="big ${pr==null?'':cls(Math.min(1,pr*2))}">${pr==null?'—':(pr*100).toFixed(1)+'%'}</span></div>
-  <div class="summary-line"><span>Fair multiplier</span><b>${pr==null?'—':(1/pr).toFixed(2)+'×'}</b></div>
-  <div class="summary-line"><span>History · season rate</span><b>${hs==null?'—':(hs*100).toFixed(1)+'%'}</b></div>
-  <div class="summary-line"><span>History · L10 rate</span><b>${h10==null?'—':(h10*100).toFixed(1)+'%'}</b></div>
-  <div class="payout-row"><div class="payout-box"><label>You pay $</label><input id="stake" type="number" value="${esc(prevStake)}"></div><div class="payout-box"><label>Kalshi shows (×)</label><input id="kmult" type="number" step="0.1" min="1" placeholder="optional" value="${esc(prevMult)}"></div></div>
-  <div class="summary-line" style="margin-top:12px"><span>Payout if it hits</span><b id="pay">—</b></div>
-  <div class="summary-line"><span>Model edge</span><b id="edge">—</b></div>
-  <div class="warn">The fair multiplier is what this slip would pay if priced exactly at the model's chance. Enter the multiplier Kalshi shows to compare. History % multiplies the legs as if independent. ${corr?'Some legs are on the same team in the same game, so they are likely correlated and this overstates your chance. ':''}${same?'You have two legs on the same player in the same game. ':''}${hurt.length?`<br><b>Injury report:</b> ${[...new Set(hurt.map(l=>l.name+' ('+P[l.name].inj.s+')'))].join(', ')}. Confirm they're playing. `:''}Past hit rates don't predict the next game.</div></div>`;
-  const upd=()=>{const c=parseFloat($('stake').value),m=parseFloat($('kmult').value);
-    if(c>0&&m>1){$('pay').textContent='$'+(c*m).toFixed(2)+' (profit $'+(c*m-c).toFixed(2)+')'}else $('pay').textContent='—';
-    if(pr!=null&&m>1){const ev=pr*m-1;$('edge').innerHTML=`<span class="${ev>=0?'g':'r'}">${ev>=0?'+':''}${(ev*100).toFixed(0)}%</span> <span class="sub">per $1</span>`}else $('edge').textContent='—'};
-  $('stake').oninput=upd;$('kmult').oninput=upd;upd();
+let liveBusy=false;
+async function loadLive(){
+  if(liveBusy)return;liveBusy=true;
+  try{
+    const r=await fetch('https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard',{cache:'no-store'});
+    if(!r.ok)throw new Error('HTTP '+r.status);
+    renderLive((await r.json()).events||[]);
+    $('liveAge').textContent='Updated '+new Date().toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',second:'2-digit'});
+  }catch(e){
+    $('live').innerHTML='<div class="sub" style="padding:6px 2px">Couldn\'t load live scores. ESPN may be blocking this page from asking directly.</div><button class="sm" id="liveRetry" style="margin-top:8px">Try again</button>';
+    $('liveAge').textContent='Offline';
+  }
+  liveBusy=false;
 }
+$('live').addEventListener('click',e=>{if(e.target.id==='liveRetry')loadLive()});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)loadLive()});
+setInterval(()=>{if(!document.hidden)loadLive()},30000);
+loadLive();
 
 /* ---------- injury board: collapsible lists, tap a name for the full reason and stats ---------- */
-const og=makeGamePick('ogAll','ogDD',()=>renderInj());
+const og=makeGamePick('ogAll','ogDD',()=>{});
 const optGames=()=>{const s=og.values();return s.size?dayGames.filter(g=>s.has(gKey(g))):dayGames};
 const injOpen=new Set();
 $('injbody').addEventListener('toggle',e=>{const d=e.target;if(d.dataset&&d.dataset.k){d.open?injOpen.add(d.dataset.k):injOpen.delete(d.dataset.k)}},true);
 function renderInj(){
-  const games=optGames(),tt=new Set();games.forEach(g=>{tt.add(g.a);tt.add(g.h)});
+  const games=dayGames,tt=new Set();games.forEach(g=>{tt.add(g.a);tt.add(g.h)});
   const open=!games.length&&!scheduleLoaded();
   const hurt=names.filter(n=>injLevel(n)>=1&&(tt.has(P[n].team)||open));
   const out=hurt.filter(n=>injLevel(n)===2),q=hurt.filter(n=>injLevel(n)===1);
@@ -529,18 +555,29 @@ function renderInj(){
 const kSel=makeSelect($('optk'),[2,3,4,5,6,7,8].map(n=>[String(n),n+' legs']),'3');
 const cSel=makeSelect($('oconf'),[['0.8','Safe · about 80%'],['0.65','Balanced · about 65%'],['0.5','Aggressive · about 50%']],'0.65');
 const tSel=makeSelect($('oteam'),[['avoid','Avoid'],['allow','Allow']],'avoid');
-const OSTATS=['PTS','REB','AST','3PM','PRA'];
-$('ostats').innerHTML+=OSTATS.map(s=>`<label class="chip"><input type="checkbox" value="${s}"${s!=='PRA'?' checked':''}>${s}</label>`).join('');
+const OSTATS=kalOn()?['PTS','REB','AST','3PM']:['PTS','REB','AST','3PM','PRA'];
+$('ostats').innerHTML+=OSTATS.map(s=>`<label class="chip"><input type="checkbox" value="${s}"${s!=='PRA'?' checked':''}>${s}</label>`).join('')+'<span style="margin-left:14px">Injuries</span><label class="chip"><input type="checkbox" id="oskipq">Skip questionable</label>';
 function entriesFor(games){
   const out=[];
   games.forEach(g=>[[g.a,g.h,false],[g.h,g.a,true]].forEach(([t,o,home])=>names.filter(n=>P[n].team===t&&mpgOf(n)>=20&&curG(n).length>=10).forEach(n=>out.push({n,opp:o,d:g.d,home}))));
   return out;
 }
 function candidates(entries,stats,conf){
-  const out=[];
+  const out=[],K=kalOn();
   for(const e of entries){
     const cur=curG(e.n);
     for(const stat of stats){
+      if(K&&e.d){
+        /* Kalshi's own lines: take the highest one he is still clearing at this confidence */
+        const ks=kalFor(e.n,e.d,stat);if(!ks)continue;
+        let best=null;
+        for(const N of Object.keys(ks).map(Number).sort((x,y)=>x-y)){
+          const c=calc(e.n,stat,N-.5,true,e.opp),p=estP(c);
+          if(p!=null&&p>=conf)best={...e,stat,N,line:N-.5,p,c,k:ks[N]};else break;
+        }
+        if(best)out.push(best);
+        continue;
+      }
       const top=Math.max(...cur.map(g=>val(g,stat)),1);let best=null;
       for(let N=1;N<=top;N++){
         const c=calc(e.n,stat,N-.5,true,e.opp),p=estP(c);
@@ -558,7 +595,7 @@ function pickBest(cands,K,byTeam){
 }
 function runOpt(){
   const K=+kSel.getValue(),conf=+cSel.getValue(),avoid=tSel.getValue()==='avoid',skipQ=$('oskipq').checked,o=$('optout');
-  const stats=[...document.querySelectorAll('#ostats input:checked')].map(x=>x.value);
+  const stats=[...document.querySelectorAll('#ostats input[value]:checked')].map(x=>x.value);
   const msg=t=>{o.innerHTML=`<div class="opt-msg">${t}</div>`};
   if(!stats.length)return msg('Pick at least one stat.');
   const games=optGames();
@@ -569,22 +606,27 @@ function runOpt(){
   const skipped=[];
   entries=entries.filter(e=>{const l=injLevel(e.n);if(l===2||(skipQ&&l===1)){if(!skipped.includes(e.n))skipped.push(e.n);return false}return true});
   if(!entries.length)return msg('No players to choose from. Re-run fetch_espn.py on game day.');
+  const useK=kalOn()&&entries.some(e=>e.d);
+  if(useK){
+    entries=entries.filter(e=>kalStatsFor(e.n,e.d).some(s=>stats.includes(s)));
+    if(!entries.length)return msg("Kalshi doesn't list player markets for these games and stats yet. They usually appear the day before. Try another day or stat.");
+  }
   const cands=candidates(entries,stats,conf);
   let legs=pickBest(cands,K,avoid),note='';
   if(avoid&&legs.length<K){const alt=pickBest(cands,K,false);if(alt.length>legs.length){legs=alt;note='There weren\'t enough teams to use one leg per team in each game, so some legs share a team. Those legs are correlated, so the hit chance is probably too high.'}}
   if(legs.length<2)return msg(`Couldn't find ${K} legs at that confidence. Try Aggressive, more stats, or more games.`);
-  const prod=legs.reduce((a,x)=>a*x.p,1),flagged=legs.filter(x=>injLevel(x.n)>=1);
+  const prod=legs.reduce((a,x)=>a*x.p,1),flagged=legs.filter(x=>injLevel(x.n)>=1),kmul=legs.every(x=>x.k)?legs.reduce((a,x)=>a*100/x.k,1):null;
   const short=legs.length<K?`Only ${legs.length} legs cleared the bar, so that's all it picked. `:'';
-  o.innerHTML=`<div style="margin-top:16px">${skipped.length?`<div class="sub" style="margin-bottom:8px">Skipped for the injury report: ${skipped.slice(0,8).map(n=>esc(n)+' ('+esc(P[n].inj.s)+')').join(', ')}${skipped.length>8?', and '+(skipped.length-8)+' more':''}.</div>`:''}${legs.map(x=>{const c=x.c;return `<div class="res-leg">${ph(x.n)}<div class="res-main">${nameLink(x.n,x.d)} ${tlogo(P[x.n].team,'tl-s')}<span class="tag">${P[x.n].team}</span>${injBadge(x.n)}${x.d&&multiDay()?` <span class="tag">${shortDay(x.d)}</span>`:''}${x.opp?` <span class="sub">${x.home?'vs':'at'} ${x.opp}</span>`:''}
-    <div class="res-pick">Over ${x.line} ${x.stat} <span class="sub">(${x.N}+)</span></div>
+  o.innerHTML=`<div style="margin-top:16px"><div class="sub" style="margin-bottom:8px">${useK?'Only players Kalshi lists are used, at Kalshi\'s own lines.':'Kalshi markets haven\'t loaded, so this used every player and any line.'}</div>${skipped.length?`<div class="sub" style="margin-bottom:8px">Skipped for the injury report: ${skipped.slice(0,8).map(n=>esc(n)+' ('+esc(P[n].inj.s)+')').join(', ')}${skipped.length>8?', and '+(skipped.length-8)+' more':''}.</div>`:''}${legs.map(x=>{const c=x.c;return `<div class="res-leg">${ph(x.n)}<div class="res-main">${nameLink(x.n,x.d)} ${tlogo(P[x.n].team,'tl-s')}<span class="tag">${P[x.n].team}</span>${injBadge(x.n)}${x.d&&multiDay()?` <span class="tag">${shortDay(x.d)}</span>`:''}${x.opp?` <span class="sub">${x.home?'vs':'at'} ${x.opp}</span>`:''}
+    <div class="res-pick">Over ${x.line} ${x.stat} <span class="sub">(${x.N}+)</span></div>${x.k?`<div class="res-k">Kalshi ${kfmt(x.k)}</div>`:''}
     <div class="res-stats"><span>Last 10: ${c.l10?Math.round(c.l10.pct*100)+'% ('+c.l10.h+'/'+c.l10.n+')':'—'}</span><span>Season: ${c.sn?Math.round(c.sn.pct*100)+'%':'—'}</span><span>${c.opp?'vs '+c.opp+': '+(c.vs?Math.round(c.vs.pct*100)+'% ('+c.vs.n+'g)':'no games'):''}</span><span>L10 avg ${c.l10?c.l10.avg.toFixed(1):'—'}</span></div></div>
     <div class="res-p ${cls(x.p)}">${Math.round(x.p*100)}%<small>MODEL</small></div></div>`}).join('')}
   <div class="opt-sum"><div class="summary-line"><span>Estimated hit chance</span><span class="big">${(prod*100).toFixed(1)}%</span></div>
   <div class="summary-line"><span>Fair multiplier</span><b>${(1/prod).toFixed(2)}×</b></div>
+  ${kmul?`<div class="summary-line"><span>Kalshi legs multiplied</span><b>${kmul.toFixed(2)}×</b></div>`:''}
   ${flagged.length?`<div class="warn"><b>Injury report:</b> ${flagged.map(x=>esc(x.n)+' ('+esc(P[x.n].inj.s)+')').join(', ')}. Confirm they're playing before betting.</div>`:''}${note?`<div class="warn">${note}</div>`:''}${short?`<div class="warn">${short}</div>`:''}
-  <div class="warn">If Kalshi pays more than the fair multiplier, the model thinks it's worth a look. If it pays less, it isn't. The hit chance blends last-10, season, and head-to-head results and multiplies the legs as if independent. It uses the injury report as of the last update (${esc(D.updated)}), but it can't tell how a teammate being out changes a player's role. Check lineup news before betting.</div>
-  <button id="optadd" class="action-btn" style="margin-top:12px">Add these ${legs.length} legs to slip</button></div></div>`;
-  $('optadd').onclick=()=>{legs.forEach(x=>addLeg(makeLeg(x.n,x.stat,x.line,true,{opp:x.opp,d:x.d,home:x.home})))};
+  <div class="warn">If Kalshi pays more than the fair multiplier, the model thinks it's worth a look. If it pays less, it isn't. Kalshi may price a combined bet differently than multiplying the legs, so check the price there. The hit chance blends last-10, season, and head-to-head results and multiplies the legs as if independent. It uses the injury report as of the last update (${esc(D.updated)}), but it can't tell how a teammate being out changes a player's role. Check lineup news before betting.</div>
+  </div></div>`;
 }
 $('optgo').addEventListener('click',runOpt);
 applyDates();
