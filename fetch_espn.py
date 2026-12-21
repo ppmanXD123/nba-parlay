@@ -238,6 +238,113 @@ for k in range(DAYS_AHEAD):
 today = schedule[now_et.strftime("%Y-%m-%d")]
 print("Schedule: " + ", ".join(f"{d[5:]}: {len(g)}" for d, g in schedule.items()))
 
+# 5. Kalshi player props: which players/stats/lines Kalshi lists for each game, and the Yes price in cents
+import re
+
+KALSHI = "https://api.elections.kalshi.com/trade-api/v2"
+KSERIES = {"KXNBAPTS": "PTS", "KXNBAREB": "REB", "KXNBAAST": "AST", "KXNBA3PT": "3PM"}
+MONTHS = {m: i for i, m in enumerate(["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"], 1)}
+
+
+def kget(path, params=None, tries=5):
+    for i in range(tries):
+        try:
+            r = requests.get(KALSHI + path, params=params, headers=HEAD, timeout=30)
+            if r.status_code == 200:
+                return r.json()
+            if r.status_code == 404:
+                return None
+            if r.status_code == 429:
+                time.sleep(2 * (i + 1))
+                continue
+        except Exception:
+            pass
+        time.sleep(1.5 * (i + 1))
+    return None
+
+
+def event_date(ticker):
+    m = re.search(r"-(\d{2})([A-Z]{3})(\d{2})", ticker or "")
+    if not m or m.group(2) not in MONTHS:
+        return None
+    return f"20{m.group(1)}-{MONTHS[m.group(2)]:02d}-{m.group(3)}"
+
+
+def yes_cents(m):
+    """The price to buy Yes, in cents (asking price, else last trade)."""
+    for key in ("yes_ask_dollars", "last_price_dollars", "yes_bid_dollars"):
+        v = m.get(key)
+        try:
+            if v not in (None, "") and float(v) > 0:
+                return int(round(float(v) * 100))
+        except (TypeError, ValueError):
+            pass
+    for key in ("yes_ask", "last_price", "yes_bid"):
+        v = m.get(key)
+        if isinstance(v, (int, float)) and v > 0:
+            return int(round(v))
+    return None
+
+
+def add_markets(out, event_ticker, markets, stat):
+    date = event_date(event_ticker)
+    if not date:
+        return 0
+    n = 0
+    for m in markets or []:
+        if m.get("status") not in (None, "", "active", "open"):
+            continue
+        t = m.get("yes_sub_title") or m.get("title") or ""
+        mm = re.match(r"^(.*?):\s*(\d+)\+", t)
+        c = yes_cents(m)
+        if not mm or c is None or not (1 <= c <= 99):
+            continue
+        out.setdefault(date, {}).setdefault(mm.group(1).strip(), {}).setdefault(stat, {})[mm.group(2)] = c
+        n += 1
+    return n
+
+
+def fetch_kalshi(schedule):
+    out, total = {}, 0
+    for series, stat in KSERIES.items():
+        cursor = None
+        while True:
+            params = {"series_ticker": series, "status": "open", "with_nested_markets": "true", "limit": 200}
+            if cursor:
+                params["cursor"] = cursor
+            d = kget("/events", params)
+            if not d:
+                break
+            for ev in d.get("events", []):
+                total += add_markets(out, ev.get("event_ticker"), ev.get("markets"), stat)
+            cursor = d.get("cursor")
+            if not cursor:
+                break
+            time.sleep(0.3)
+        time.sleep(0.3)
+    if total == 0:
+        # fallback: ask for each game's event directly (SERIES-YYMONDD + away + home)
+        for date, games in schedule.items():
+            y, mo, dd = date.split("-")
+            stamp = f"{y[2:]}{list(MONTHS)[int(mo) - 1]}{dd}"
+            for away, home in games:
+                for series, stat in KSERIES.items():
+                    tk = f"{series}-{stamp}{away}{home}"
+                    d = kget(f"/events/{tk}", {"with_nested_markets": "true"})
+                    if d:
+                        total += add_markets(out, tk, d.get("markets") or (d.get("event") or {}).get("markets"), stat)
+                    time.sleep(0.2)
+    return out, total
+
+
+try:
+    kalshi, k_total = fetch_kalshi(schedule)
+except Exception as e:
+    print("Kalshi lookup failed (site still works):", e)
+    kalshi, k_total = {}, 0
+k_players = len({p for day in kalshi.values() for p in day})
+print(f"Kalshi: {k_total} markets, {k_players} players, dates: {', '.join(sorted(kalshi)) or 'none'}")
+
 data = {
     "updated": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"),
     "seasons": SEASON_LABELS,
@@ -245,6 +352,7 @@ data = {
     "todayDate": now_et.strftime("%Y-%m-%d"),
     "schedule": schedule,
     "logos": logos,
+    "kalshi": kalshi,
     "players": players,
 }
 with open("data.js", "w") as f:
