@@ -184,11 +184,11 @@ textarea{width:100%;font:inherit;background:#0b1118;border:1px solid #2b3948;col
         <div class="field"><label>Games</label><div class="gamepick"><button type="button" class="allbtn on" id="ogAll">All</button><div id="ogDD" style="flex:1;min-width:0"></div></div></div>
         <div class="field"><label>Legs</label><div id="optk"></div></div>
         <div class="field"><label>Confidence per leg</label><div id="oconf"></div></div>
-        <div class="field"><label>Same-team legs</label><div id="oteam"></div></div>
+        <div class="field"><label for="otarget">Target multiplier</label><input id="otarget" type="number" min="1.5" step="0.5" inputmode="decimal" placeholder="Optional, like 10"></div>
       </div>
       <div class="chips" id="ostats"><span>Stats</span></div>
       <button id="optgo" class="action-btn" style="width:auto;padding:11px 22px;margin-top:18px">Optimize</button>
-      <div class="sub" style="margin-top:10px">For each player Kalshi lists, it finds the highest of Kalshi's own lines he has still been clearing at your confidence level, then builds the most likely slip from those. Players Kalshi doesn't list are left out.</div>
+      <div class="sub" style="margin-top:10px">Uses only players Kalshi lists, at Kalshi's own lines. Leave the target empty for the most likely slip, or type a multiplier like 10 to get the likeliest slip that pays at least that. Tap Optimize again for a new slip each time.</div>
       <div id="optout"></div>
     </section>
 
@@ -551,10 +551,9 @@ function renderInj(){
    +(q.length?dd('q','Questionable',q.length,'var(--y)',`<div class="inj-grid2">${q.map(row).join('')}</div>`):'');
 }
 
-/* ---------- optimizer: works across every game you've picked ---------- */
-const kSel=makeSelect($('optk'),[2,3,4,5,6,7,8].map(n=>[String(n),n+' legs']),'3');
-const cSel=makeSelect($('oconf'),[['0.8','Safe · about 80%'],['0.65','Balanced · about 65%'],['0.5','Aggressive · about 50%']],'0.65');
-const tSel=makeSelect($('oteam'),[['avoid','Avoid'],['allow','Allow']],'avoid');
+/* ---------- optimizer: works across every game you've picked, and makes a new slip every click ---------- */
+const kSel=makeSelect($('optk'),[2,3,4,5,6,7,8,9,10].map(n=>[String(n),n+' legs']),'3');
+const cSel=makeSelect($('oconf'),[['0.8','Safe · about 80%'],['0.65','Balanced · about 65%'],['0.5','Aggressive · about 50%'],['0.35','Longshot · about 35%']],'0.65');
 const OSTATS=kalOn()?['PTS','REB','AST','3PM']:['PTS','REB','AST','3PM','PRA'];
 $('ostats').innerHTML+=OSTATS.map(s=>`<label class="chip"><input type="checkbox" value="${s}"${s!=='PRA'?' checked':''}>${s}</label>`).join('')+'<span style="margin-left:14px">Injuries</span><label class="chip"><input type="checkbox" id="oskipq">Skip questionable</label>';
 function entriesFor(games){
@@ -562,39 +561,65 @@ function entriesFor(games){
   games.forEach(g=>[[g.a,g.h,false],[g.h,g.a,true]].forEach(([t,o,home])=>names.filter(n=>P[n].team===t&&mpgOf(n)>=20&&curG(n).length>=10).forEach(n=>out.push({n,opp:o,d:g.d,home}))));
   return out;
 }
-function candidates(entries,stats,conf){
-  const out=[],K=kalOn();
+/* every line (player, game, stat, threshold) that clears the confidence floor, using Kalshi's own lines when we have them */
+function buildCands(entries,stats,floor,useK){
+  const out=[];
   for(const e of entries){
-    const cur=curG(e.n);
     for(const stat of stats){
-      if(K&&e.d){
-        /* Kalshi's own lines: take the highest one he is still clearing at this confidence */
-        const ks=kalFor(e.n,e.d,stat);if(!ks)continue;
-        let best=null;
-        for(const N of Object.keys(ks).map(Number).sort((x,y)=>x-y)){
-          const c=calc(e.n,stat,N-.5,true,e.opp),p=estP(c);
-          if(p!=null&&p>=conf)best={...e,stat,N,line:N-.5,p,c,k:ks[N]};else break;
-        }
-        if(best)out.push(best);
-        continue;
+      let list;
+      if(useK&&e.d){const ks=kalFor(e.n,e.d,stat);if(!ks)continue;list=Object.keys(ks).map(N=>({N:+N,k:ks[N]})).sort((a,b)=>a.N-b.N)}
+      else{const top=Math.max(...curG(e.n).map(g=>val(g,stat)),1);list=[];for(let N=1;N<=top;N++)list.push({N,k:null})}
+      for(const o of list){
+        const c=calc(e.n,stat,o.N-.5,true,e.opp),p=estP(c);
+        if(p==null||p<floor)break;
+        out.push({...e,stat,N:o.N,line:o.N-.5,p,c,k:o.k});
       }
-      const top=Math.max(...cur.map(g=>val(g,stat)),1);let best=null;
-      for(let N=1;N<=top;N++){
-        const c=calc(e.n,stat,N-.5,true,e.opp),p=estP(c);
-        if(p!=null&&p>=conf)best={...e,stat,N,line:N-.5,p,c};else break;
-      }
-      if(best)out.push(best);
     }
   }
   return out;
 }
-function pickBest(cands,K,byTeam){
-  const g=new Map();
-  cands.forEach(x=>{const k=(byTeam?P[x.n].team:x.n)+'|'+x.d,cur=g.get(k);if(!cur||x.p>cur.p||(x.p===cur.p&&x.N>cur.N))g.set(k,x)});
-  return [...g.values()].sort((a,b)=>b.p-a.p).slice(0,K);
+const legMult=x=>x.k?100/x.k:1/x.p;
+const legSig=legs=>legs.map(x=>x.n+'|'+x.d+'|'+x.stat+'|'+x.N).sort().join(',');
+const byPlayer=cands=>{const g=new Map();cands.forEach(x=>{const k=x.n+'|'+x.d;if(!g.has(k))g.set(k,[]);g.get(k).push(x)});return [...g.values()]};
+function weightedPick(items,w){let tot=0;items.forEach(x=>tot+=w(x));let r=Math.random()*tot;for(const x of items){r-=w(x);if(r<=0)return x}return items[items.length-1]}
+/* no target: the highest line each player clears, then the K most likely (first click) or a random mix leaning to the likeliest (later clicks) */
+function pickLikely(cands,K,fresh){
+  const best=new Map();cands.forEach(x=>{const k=x.n+'|'+x.d+'|'+x.stat,c=best.get(k);if(!c||x.N>c.N)best.set(k,x)});
+  let gs=byPlayer([...best.values()]);
+  if(!fresh)return gs.map(g=>g.reduce((a,b)=>(b.p>a.p||(b.p===a.p&&b.N>a.N))?b:a)).sort((a,b)=>b.p-a.p).slice(0,K);
+  const picks=[];
+  while(picks.length<K&&gs.length){
+    const g=weightedPick(gs,g=>Math.pow(Math.max(...g.map(x=>x.p)),6));
+    gs=gs.filter(x=>x!==g);picks.push(weightedPick(g,x=>Math.pow(x.p,6)));
+  }
+  return picks;
 }
+/* target multiplier: the most likely slip (one leg per player per game, up to K legs) whose payouts multiply to at least X */
+function solveTarget(cands,X,K,drop){
+  let gs=byPlayer(cands);if(drop)gs=gs.filter(()=>Math.random()>drop);
+  const SC=Math.min(1000,Math.floor(2500/Math.log(X))),cap=Math.ceil(Math.log(X)*SC),B=cap+1,NEG=-1e18,W=(K+1)*B;
+  let cur=new Float64Array(W).fill(NEG);cur[0]=0;const ch=[],pb=[];
+  for(const g of gs){
+    const nx=new Float64Array(W).fill(NEG),c=new Int16Array(W).fill(-2),pv=new Int16Array(W);
+    const opts=g.map(o=>({ld:Math.floor(Math.log(legMult(o))*SC),lg:Math.log(o.p)}));
+    for(let k=0;k<=K;k++)for(let b=0;b<=cap;b++){
+      const v=cur[k*B+b];if(v<=NEG/2)continue;
+      const i0=k*B+b;if(v>nx[i0]){nx[i0]=v;c[i0]=-1;pv[i0]=b}
+      if(k<K)opts.forEach((o,j)=>{const nb=Math.min(cap,b+o.ld),i1=(k+1)*B+nb,nv=v+o.lg;if(nv>nx[i1]){nx[i1]=nv;c[i1]=j;pv[i1]=b}});
+    }
+    cur=nx;ch.push(c);pb.push(pv);
+  }
+  let bk=-1,bv=NEG;for(let k=1;k<=K;k++){const v=cur[k*B+cap];if(v>bv){bv=v;bk=k}}
+  if(bk<0)return null;
+  const out=[];let k=bk,b=cap;
+  for(let g=gs.length-1;g>=0;g--){const i=k*B+b,c=ch[g][i];if(c>=0){out.push(gs[g][c]);k--}b=pb[g][i]}
+  if(out.reduce((a,x)=>a*legMult(x),1)<X-1e-9)return null;
+  return out.reverse();
+}
+let optSig='',optSeen=new Set(),optCount=0;
 function runOpt(){
-  const K=+kSel.getValue(),conf=+cSel.getValue(),avoid=tSel.getValue()==='avoid',skipQ=$('oskipq').checked,o=$('optout');
+  const K=+kSel.getValue(),floor=+cSel.getValue(),skipQ=$('oskipq').checked,o=$('optout');
+  const tv=parseFloat($('otarget').value),target=tv>1?tv:null;
   const stats=[...document.querySelectorAll('#ostats input[value]:checked')].map(x=>x.value);
   const msg=t=>{o.innerHTML=`<div class="opt-msg">${t}</div>`};
   if(!stats.length)return msg('Pick at least one stat.');
@@ -611,20 +636,32 @@ function runOpt(){
     entries=entries.filter(e=>kalStatsFor(e.n,e.d).some(s=>stats.includes(s)));
     if(!entries.length)return msg("Kalshi doesn't list player markets for these games and stats yet. They usually appear the day before. Try another day or stat.");
   }
-  const cands=candidates(entries,stats,conf);
-  let legs=pickBest(cands,K,avoid),note='';
-  if(avoid&&legs.length<K){const alt=pickBest(cands,K,false);if(alt.length>legs.length){legs=alt;note='There weren\'t enough teams to use one leg per team in each game, so some legs share a team. Those legs are correlated, so the hit chance is probably too high.'}}
-  if(legs.length<2)return msg(`Couldn't find ${K} legs at that confidence. Try Aggressive, more stats, or more games.`);
+  /* a fresh set of settings starts over; the same settings keep giving new slips */
+  const sig=[K,floor,stats.join(),[...og.values()].sort().join(),[...selDates].sort().join(),skipQ,target,useK].join('|');
+  if(sig!==optSig){optSig=sig;optSeen=new Set();optCount=0}
+  const cands=buildCands(entries,stats,floor,useK);
+  if(!cands.length)return msg(`No lines clear ${Math.round(floor*100)}% for these players. Try Aggressive or Longshot, or add more stats or games.`);
+  let legs=null;const fresh=optCount>0;
+  for(let t=0;t<(fresh?40:1);t++){
+    const drop=fresh?Math.min(.6,.25+t*.02):0;
+    const pick=target?solveTarget(cands,target,K,drop):pickLikely(cands,K,fresh);
+    if(pick&&pick.length>=2&&!optSeen.has(legSig(pick))){legs=pick;break}
+  }
+  if(!legs){
+    if(fresh)return msg("That's every good combination I can find for these settings. Change the legs, confidence, target, stats, or games for more.");
+    return msg(target?`Can't reach ${target}× with ${K} legs at ${Math.round(floor*100)}% confidence. Try Aggressive or Longshot, more legs, or a lower target.`:`Couldn't find ${K} legs at that confidence. Try Aggressive, more stats, or more games.`);
+  }
+  optSeen.add(legSig(legs));optCount++;
+  legs.sort((a,b)=>b.p-a.p);
   const prod=legs.reduce((a,x)=>a*x.p,1),flagged=legs.filter(x=>injLevel(x.n)>=1),kmul=legs.every(x=>x.k)?legs.reduce((a,x)=>a*100/x.k,1):null;
-  const short=legs.length<K?`Only ${legs.length} legs cleared the bar, so that's all it picked. `:'';
-  o.innerHTML=`<div style="margin-top:16px"><div class="sub" style="margin-bottom:8px">${useK?'Only players Kalshi lists are used, at Kalshi\'s own lines.':'Kalshi markets haven\'t loaded, so this used every player and any line.'}</div>${skipped.length?`<div class="sub" style="margin-bottom:8px">Skipped for the injury report: ${skipped.slice(0,8).map(n=>esc(n)+' ('+esc(P[n].inj.s)+')').join(', ')}${skipped.length>8?', and '+(skipped.length-8)+' more':''}.</div>`:''}${legs.map(x=>{const c=x.c;return `<div class="res-leg">${ph(x.n)}<div class="res-main">${nameLink(x.n,x.d)} ${tlogo(P[x.n].team,'tl-s')}<span class="tag">${P[x.n].team}</span>${injBadge(x.n)}${x.d&&multiDay()?` <span class="tag">${shortDay(x.d)}</span>`:''}${x.opp?` <span class="sub">${x.home?'vs':'at'} ${x.opp}</span>`:''}
+  o.innerHTML=`<div style="margin-top:16px"><div class="sub" style="margin-bottom:8px"><b>Slip ${optCount}</b>${target?` · aiming for ${target}×`:''} · ${useK?'Only players Kalshi lists are used, at Kalshi\'s own lines.':'Kalshi markets haven\'t loaded, so this used every player and any line.'}${optCount>1?'':' Tap Optimize again for a new one.'}</div>${skipped.length?`<div class="sub" style="margin-bottom:8px">Skipped for the injury report: ${skipped.slice(0,8).map(n=>esc(n)+' ('+esc(P[n].inj.s)+')').join(', ')}${skipped.length>8?', and '+(skipped.length-8)+' more':''}.</div>`:''}${legs.map(x=>{const c=x.c;return `<div class="res-leg">${ph(x.n)}<div class="res-main">${nameLink(x.n,x.d)} ${tlogo(P[x.n].team,'tl-s')}<span class="tag">${P[x.n].team}</span>${injBadge(x.n)}${x.d&&multiDay()?` <span class="tag">${shortDay(x.d)}</span>`:''}${x.opp?` <span class="sub">${x.home?'vs':'at'} ${x.opp}</span>`:''}
     <div class="res-pick">Over ${x.line} ${x.stat} <span class="sub">(${x.N}+)</span></div>${x.k?`<div class="res-k">Kalshi ${kfmt(x.k)}</div>`:''}
     <div class="res-stats"><span>Last 10: ${c.l10?Math.round(c.l10.pct*100)+'% ('+c.l10.h+'/'+c.l10.n+')':'—'}</span><span>Season: ${c.sn?Math.round(c.sn.pct*100)+'%':'—'}</span><span>${c.opp?'vs '+c.opp+': '+(c.vs?Math.round(c.vs.pct*100)+'% ('+c.vs.n+'g)':'no games'):''}</span><span>L10 avg ${c.l10?c.l10.avg.toFixed(1):'—'}</span></div></div>
     <div class="res-p ${cls(x.p)}">${Math.round(x.p*100)}%<small>MODEL</small></div></div>`}).join('')}
   <div class="opt-sum"><div class="summary-line"><span>Estimated hit chance</span><span class="big">${(prod*100).toFixed(1)}%</span></div>
   <div class="summary-line"><span>Fair multiplier</span><b>${(1/prod).toFixed(2)}×</b></div>
-  ${kmul?`<div class="summary-line"><span>Kalshi legs multiplied</span><b>${kmul.toFixed(2)}×</b></div>`:''}
-  ${flagged.length?`<div class="warn"><b>Injury report:</b> ${flagged.map(x=>esc(x.n)+' ('+esc(P[x.n].inj.s)+')').join(', ')}. Confirm they're playing before betting.</div>`:''}${note?`<div class="warn">${note}</div>`:''}${short?`<div class="warn">${short}</div>`:''}
+  ${kmul?`<div class="summary-line"><span>Kalshi legs multiplied</span><b class="${target&&kmul>=target?'g':''}">${kmul.toFixed(2)}×</b></div>`:''}
+  ${flagged.length?`<div class="warn"><b>Injury report:</b> ${flagged.map(x=>esc(x.n)+' ('+esc(P[x.n].inj.s)+')').join(', ')}. Confirm they're playing before betting.</div>`:''}
   <div class="warn">If Kalshi pays more than the fair multiplier, the model thinks it's worth a look. If it pays less, it isn't. Kalshi may price a combined bet differently than multiplying the legs, so check the price there. The hit chance blends last-10, season, and head-to-head results and multiplies the legs as if independent. It uses the injury report as of the last update (${esc(D.updated)}), but it can't tell how a teammate being out changes a player's role. Check lineup news before betting.</div>
   </div></div>`;
 }
