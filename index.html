@@ -183,6 +183,17 @@ textarea{width:100%;font:inherit;background:#0b1118;border:1px solid #2b3948;col
 .why{margin:0;padding-left:18px;font-size:12.5px;color:var(--mute);line-height:1.6}
 .pick-r{text-align:right;display:flex;flex-direction:column;align-items:flex-end;gap:4px}.pick-r .pl-g{margin:0}.ev{font-size:11px;font-weight:700}
 @media(max-width:760px){.sim-head{grid-template-columns:1fr;gap:10px}.sim-two,.hist-row{grid-template-columns:1fr}.sim-f{grid-template-columns:1fr 1fr}.sim-f .field:first-child{grid-column:1/-1}.pick{flex-wrap:wrap}.tabbtn{padding:10px 12px}}
+
+/* ---- round 8: possession simulator ---- */
+.sim-meta{font-size:12px;color:var(--mute);margin:12px 0 4px}
+.mk-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:12px 0}
+.prop-add{display:grid;grid-template-columns:minmax(220px,2fr) minmax(130px,1fr) minmax(100px,.8fr) minmax(110px,.7fr);gap:10px;margin:10px 0}
+.sm2{display:block;font-size:10.5px;color:var(--mute);font-weight:500;white-space:nowrap}
+.mu{display:inline-block;font-size:10px;font-weight:800;margin-left:7px;padding:1px 6px;border-radius:99px;border:1px solid var(--bd)}.mu.g{color:var(--g);border-color:#2d5a3f}.mu.r{color:var(--r);border-color:#6b3030}
+.plog{max-height:420px;overflow:auto;margin-top:10px;border:1px solid var(--bd);border-radius:12px;background:#0b1118}
+.pl{display:grid;grid-template-columns:38px 46px 1fr 62px;gap:8px;padding:7px 12px;font-size:12px;border-bottom:1px solid rgba(255,255,255,.04)}.pl:last-child{border:0}
+.pl .pq{color:var(--mute);font-weight:700}.pl .pt{font-weight:800}.pl .ps{text-align:right;color:var(--mute);font-variant-numeric:tabular-nums}
+@media(max-width:760px){.prop-add{grid-template-columns:1fr 1fr}.pl{grid-template-columns:34px 40px 1fr 54px}}
 </style>
 </head>
 <body>
@@ -235,11 +246,11 @@ textarea{width:100%;font:inherit;background:#0b1118;border:1px solid #2b3948;col
 
     <div id="tab-sim" hidden>
       <section class="panel">
-        <div class="panel-head"><b>Game simulator</b><span class="panel-kicker">PLAY THE GAME THOUSANDS OF TIMES</span></div>
+        <div class="panel-head"><b>Game simulator</b><span class="panel-kicker">POSSESSION BY POSSESSION</span></div>
         <div class="fields sim-f">
           <div class="field"><label>Game</label><div id="sgDD"></div></div>
-          <div class="field"><label>Simulations</label><div id="snDD"></div></div>
-          <div class="field"><button id="simgo" class="action-btn">Run again</button></div>
+          <div class="field"><label>Games to play</label><div id="snDD"></div></div>
+          <div class="field"><button id="simgo" class="action-btn">Sim again</button></div>
         </div>
         <div id="simout"></div>
       </section>
@@ -573,7 +584,7 @@ async function loadLive(){
   try{
     const r=await fetch('https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard',{cache:'no-store'});
     if(!r.ok)throw new Error('HTTP '+r.status);
-    renderLive((await r.json()).events||[]);
+    const evs=(await r.json()).events||[];renderLive(evs);if(typeof readOdds==='function')readOdds(evs);
     $('liveAge').textContent='Updated '+new Date().toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',second:'2-digit'});
   }catch(e){
     $('live').innerHTML='<div class="sub" style="padding:6px 2px">Couldn\'t load live scores. ESPN may be blocking this page from asking directly.</div><button class="sm" id="liveRetry" style="margin-top:8px">Try again</button>';
@@ -736,14 +747,20 @@ function setTab(t){
 $('tabs').addEventListener('click',e=>{const b=e.target.closest('.tabbtn');if(b)setTab(b.dataset.tab)});
 
 /* ======================================================================
-   SIMULATOR  (Monte Carlo: play the game thousands of times)
+   POSSESSION-BY-POSSESSION ENGINE
+   Every possession picks a shooter by usage x minutes, then plays out a turnover, free throws,
+   or a shot (make, assist, miss, rebound). Opponent defense, each player's own history against
+   this opponent, injuries, and game script (pace, trailing, garbage time) all feed in.
    ====================================================================== */
 function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
-function hashStr(s){let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return h>>>0}
+function hashStr(s){let h=2166136261;s=String(s);for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return h>>>0}
 function gauss(r){let u=0;while(!u)u=r();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*r())}
-const SK=['pts','reb','ast','tpm'],SIDX={pts:4,reb:5,ast:6,tpm:7},ST2K={PTS:'pts',REB:'reb',AST:'ast','3PM':'tpm'};
+const SK=['pts','reb','ast','tpm'],ST2K={PTS:'pts',REB:'reb',AST:'ast','3PM':'tpm'};
+const LG={p2:.52,p3:.355,ft:.78,tov:.13,orb:.26,tpaShare:.40,a2:.52,a3:.84};
+const BENCH={n:'Bench',use:1,p2:LG.p2,p3:LG.p3,ft:LG.ft,tpaShare:LG.tpaShare,tovP:LG.tov,ftP:.09,fm:1};
+const shr=(x,n,prior,k)=>(x*n+prior*k)/(n+k);
 
-/* how strong each team's offense and defense is, from the same game logs (rotation players' points) */
+/* how well each team defends, from the same game logs (points the rotation allows vs the league) */
 let TCTX=null;
 function teamCtx(){
   if(TCTX)return TCTX;
@@ -753,170 +770,429 @@ function teamCtx(){
   Object.keys(sum).forEach(k=>{const[t,d]=k.split('|'),ok=opp[k]+'|'+d;if(sum[ok]==null)return;off[t]=(off[t]||0)+sum[k];alw[t]=(alw[t]||0)+sum[ok];cnt[t]=(cnt[t]||0)+1});
   const T={};let lo=0,ln=0;
   Object.keys(cnt).forEach(t=>{if(cnt[t]<5)return;T[t]={off:off[t]/cnt[t],allowed:alw[t]/cnt[t],n:cnt[t]};lo+=T[t].off;ln++});
-  const lg=ln?lo/ln:100;
-  TCTX={T,lg,bench:Math.max(0,114-lg)};
+  TCTX={T,lg:ln?lo/ln:100};
   return TCTX;
 }
-/* when teammates are out the others take more of the load, unless the recent games already show him missing */
-function usageBump(act,out){
-  const avg=(n,k)=>mean(curG(n).slice(0,15).map(g=>g[k]));
-  const dates=new Set();
-  act.forEach(n=>curG(n).slice(0,5).forEach(g=>dates.add(g[0])));
-  const recent=[...dates].sort().slice(-5);
-  const bump={};
-  SK.forEach(s=>{
-    let o=0,a=0;
-    act.forEach(n=>a+=avg(n,SIDX[s]));
-    out.forEach(x=>{const played=new Set(curG(x).map(g=>g[0]));const share=recent.length?recent.filter(d=>played.has(d)).length/recent.length:0;o+=share*avg(x,SIDX[s])});
-    bump[s]=Math.min(1.25,1+.55*o/Math.max(1,a));
-  });
-  return bump;
+/* shot detail from the log, or an estimate from points when the data file doesn't carry it yet */
+const hasShots=g=>g.length>12&&g[12]>0;
+function shotLine(g){
+  if(hasShots(g))return[g[11],g[12],g[13],g[14],g[15],g[16]];
+  const pts=g[4],tpm=g[7],fta=pts*.18,ftm=fta*.78,fgm=Math.max(0,(pts-tpm-ftm)/2);
+  return[fgm,fgm/.46,tpm/.36,ftm,fta,Math.max(.5,pts*.1)];
 }
-function simulate(game,N,seed){
-  const ctx=teamCtx(),rng=mulberry32(seed),tm=[game.a,game.h];
-  const sides=tm.map((t,si)=>{
-    const roster=names.filter(n=>P[n].team===t&&curG(n).length>=5&&mpgOf(n)>=8).map(n=>({n,lvl:injLevel(n)}));
-    const act=roster.filter(r=>r.lvl<2),out=roster.filter(r=>r.lvl===2).map(r=>r.n);
-    const opp=tm[1-si],defAdj=ctx.T[opp]?ctx.T[opp].allowed/ctx.lg:1;
-    const players=act.map(r=>{
-      const gs=allG(r.n).slice(0,30),cum=[];let acc=0;gs.forEach((g,i)=>{acc+=Math.pow(.93,i);cum.push(acc)});
-      return{n:r.n,lvl:r.lvl,gs,cum,tot:acc,played:0,raw:{pts:new Uint8Array(N),reb:new Uint8Array(N),ast:new Uint8Array(N),tpm:new Uint8Array(N)}};
-    }).filter(p=>p.gs.length);
-    return{t,home:si===1,players,out,bump:usageBump(act.map(r=>r.n),out),defAdj,score:new Float32Array(N)};
-  });
-  for(let i=0;i<N;i++){
-    const pace=1+.035*gauss(rng);
-    for(const s of sides){
-      const form=1+.04*gauss(rng),ha=s.home?1.012:.988;
-      const ps=pace*form*ha*(1+.6*(s.defAdj-1)),os=pace*(1+.25*(s.defAdj-1));
-      let tot=0;
-      for(const p of s.players){
-        if(p.lvl===1&&rng()>.75)continue;
-        const r=rng()*p.tot;let j=0;while(j<p.cum.length-1&&p.cum[j]<r)j++;
-        const g=p.gs[j],pts=Math.max(0,Math.round(g[4]*ps*s.bump.pts));
-        p.raw.pts[i]=pts;p.raw.reb[i]=Math.max(0,Math.round(g[5]*os*s.bump.reb));p.raw.ast[i]=Math.max(0,Math.round(g[6]*os*s.bump.ast));p.raw.tpm[i]=Math.max(0,Math.round(g[7]*os*s.bump.tpm));
-        p.played++;tot+=pts;
+let SHOT_EST=false;
+function playerModel(n,opp){
+  const c25=curG(n).slice(0,25),gs=c25.length>=8?c25:allG(n).slice(0,25);
+  let W=0;const S={min:0,fgm:0,fga:0,tpm:0,tpa:0,ftm:0,fta:0,tov:0,reb:0,ast:0,pts:0};const ms=[];
+  gs.forEach((g,i)=>{const w=Math.pow(.95,i),s=shotLine(g);if(!hasShots(g))SHOT_EST=true;W+=w;S.min+=w*g[3];S.fgm+=w*s[0];S.fga+=w*s[1];S.tpa+=w*s[2];S.ftm+=w*s[3];S.fta+=w*s[4];S.tov+=w*s[5];S.tpm+=w*g[7];S.reb+=w*g[5];S.ast+=w*g[6];S.pts+=w*g[4];ms.push([g[3],w])});
+  const mpg=S.min/W,msd=Math.sqrt(ms.reduce((a,[m,w])=>a+w*(m-mpg)*(m-mpg),0)/W);
+  const ev=S.fga+S.fta/2.1+S.tov,fga2=Math.max(0,S.fga-S.tpa);
+  const pm={n,lvl:injLevel(n),mpg,msd:Math.max(3,msd),use:ev/Math.max(1,S.min),evg:ev/W,
+    p2:shr(fga2>0?Math.max(0,S.fgm-S.tpm)/fga2:LG.p2,fga2,LG.p2,40),
+    p3:shr(S.tpa>0?S.tpm/S.tpa:LG.p3,S.tpa,LG.p3,40),
+    ft:shr(S.fta>0?S.ftm/S.fta:LG.ft,S.fta,LG.ft,25),
+    tpaShare:shr(S.fga>0?S.tpa/S.fga:LG.tpaShare,S.fga,LG.tpaShare,40),
+    tovP:shr(S.tov/Math.max(1,ev),ev,LG.tov,40),ftP:(S.fta/2.1)/Math.max(1,ev),
+    rebpm:S.reb/Math.max(1,S.min),astpm:S.ast/Math.max(1,S.min),apts:S.pts/W,areb:S.reb/W,aast:S.ast/W,cu:1,cr:1,ca:1};
+  /* matchup: how he has produced per minute against this opponent, pulled toward his normal by sample size */
+  const all=allG(n),vs=opp?all.filter(g=>g[1]===opp):[];
+  const per=(arr,k)=>{const m=arr.reduce((a,g)=>a+g[3],0);return m>0?arr.reduce((a,g)=>a+g[k],0)/m:0};
+  const f=k=>{if(!vs.length)return 1;const b=per(all,k);if(!b)return 1;const r=per(vs,k)/b,nn=vs.length;return Math.max(.85,Math.min(1.15,1+(r-1)*nn/(nn+8)))};
+  pm.fpts=f(4);pm.freb=f(5);pm.fast=f(6);pm.fm=Math.sqrt(pm.fpts);pm.nvs=vs.length;
+  const cur=curG(n),av=(arr,k)=>arr.length?mean(arr.map(g=>g[k])):null;
+  pm.season={min:av(cur,3),pts:av(cur,4),reb:av(cur,5),ast:av(cur,6),tpm:av(cur,7)};
+  pm.vsAvg=vs.length?{n:vs.length,pts:av(vs,4),reb:av(vs,5),ast:av(vs,6),tpm:av(vs,7)}:null;
+  return pm;
+}
+function buildTeamModel(team,opp,defMult,forceAll){
+  const roster=names.filter(n=>P[n].team===team&&curG(n).length>=5&&mpgOf(n)>=8);
+  const act=forceAll?roster:roster.filter(n=>injLevel(n)<2),out=forceAll?[]:roster.filter(n=>injLevel(n)===2);
+  const pm=act.map(n=>playerModel(n,forceAll?'':opp)).filter(p=>p.use>0&&p.mpg>0);
+  if(forceAll)pm.forEach(p=>{p.lvl=0;p.fm=1;p.freb=1;p.fast=1});
+  pm.forEach((p,i)=>{p.idx=i});
+  [...pm].sort((a,b)=>b.mpg-a.mpg).slice(0,5).forEach(p=>{p.starter=true});
+  /* what the rotation actually played in the last 8 team games, so a NEW absence moves the load and an old one doesn't */
+  const dset=new Set();roster.forEach(n=>curG(n).slice(0,8).forEach(g=>dset.add(g[0])));
+  const dates=[...dset].sort().slice(-8);let E=0,M=0,cd=0;
+  dates.forEach(d=>{let e=0,m=0;roster.forEach(n=>{const g=curG(n).find(x=>x[0]===d);if(g){const s=shotLine(g);e+=s[1]+s[4]/2.1+s[5];m+=g[3]}});if(m>0){E+=e;M+=m;cd++}});
+  const Erec=cd?E/cd:0,S0=cd?M/cd:0,Smin=pm.reduce((a,p)=>a+p.mpg,0);
+  const boost=Smin>0&&S0>Smin?Math.min(1.2,S0/Smin):1;
+  const Eteam=(Erec>0?Erec:pm.reduce((a,p)=>a+p.evg,0))/.94;
+  return{team,opp,pm,out,boost,defMult,Pposs:Eteam*.89,cal:{mk:1,ast:1,bR:.06}};
+}
+const cumul=a=>{let s=0;return a.map(x=>s+=x)};
+const pickIdx=(c,r)=>{const n=c.length-1;r*=c[n];let i=0;while(i<n&&c[i]<r)i++;return i};
+function prepSide(t,rng){
+  const live=[];t.pm.forEach(p=>{if(p.lvl===1&&rng()>.75)return;live.push(p)});
+  const m=live.map(p=>Math.max(0,Math.min(44,p.mpg*t.boost+p.msd*.8*gauss(rng))));
+  const wE=live.map((p,i)=>p.use*m[i]*p.fm*p.cu),wR=live.map((p,i)=>p.rebpm*m[i]*p.freb*p.cr),wA=live.map((p,i)=>p.astpm*m[i]*p.fast*p.ca);
+  const sE=wE.reduce((a,b)=>a+b,0),sR=wR.reduce((a,b)=>a+b,0),sA=wA.reduce((a,b)=>a+b,0);
+  return{live,m,st:live.map(()=>({pts:0,reb:0,ast:0,tpm:0,fgm:0,fga:0,tpa:0,ftm:0,fta:0,tov:0})),
+    cE:cumul([...wE,.064*sE]),cEg:cumul([...wE.map((w,i)=>w*(live[i].starter?.35:1.3)),.064*sE*1.3]),
+    cR:cumul([...wR,t.cal.bR/(1-t.cal.bR)*sR]),cA:cumul([...wA,.06*sA]),rebStr:sR,rebTot:0};
+}
+function playGame(M,rng,log){
+  const T=M.t,S=[0,0],qs=[[0,0],[0,0],[0,0],[0,0]],side=[prepSide(T[0],rng),prepSide(T[1],rng)];
+  const Pn=Math.max(84,Math.round((T[0].Pposs+T[1].Pposs)/2+2.4*gauss(rng)));
+  const form=[1+.015*gauss(rng),1+.015*gauss(rng)];
+  const pOreb=[0,1].map(o=>Math.max(.15,Math.min(.38,LG.orb*Math.sqrt(side[o].rebStr/Math.max(1,side[1-o].rebStr)))));
+  const dm=[T[0].defMult*T[0].cal.mk*.99,T[1].defMult*T[1].cal.mk*1.01],ca=[T[0].cal.ast,T[1].cal.ast];
+  let garb=false,extraDone=false;
+  const nm=p=>p.n.replace(/^(\S)\S*\s+/,'$1. ');
+  function poss(o,q,lead){
+    const me=side[o],op=side[1-o],g3=(q===4&&lead<=-6)?.07:0,cE=garb?me.cEg:me.cE,parts=log?[]:null,L=me.live.length;
+    let pts=0,guard=0;
+    while(guard++<8){
+      const i=pickIdx(cE,rng()),bench=i>=L,p=bench?BENCH:me.live[i],st=bench?null:me.st[i],u=rng();
+      let missed=false;
+      if(u<p.tovP){if(st)st.tov++;if(parts)parts.push(nm(p)+' turnover');break}
+      if(u<p.tovP+p.ftP){
+        let hit=true;
+        for(let f=0;f<2;f++){hit=rng()<p.ft;if(st){st.fta++;if(hit){st.ftm++;st.pts++}}if(hit)pts++}
+        if(parts)parts.push(nm(p)+' free throws');
+        if(hit)break;missed=true;
+      }else{
+        const is3=rng()<Math.min(.8,p.tpaShare+g3);
+        const pm=Math.max(.05,Math.min(.85,(is3?p.p3:p.p2)*dm[o]*form[o]*p.fm));
+        if(st){st.fga++;if(is3)st.tpa++}
+        if(rng()<pm){
+          const v=is3?3:2;pts+=v;if(st){st.fgm++;st.pts+=v;if(is3)st.tpm++}
+          let a='';
+          if(rng()<(is3?LG.a3:LG.a2)*ca[o]){let j=pickIdx(me.cA,rng());if(j===i)j=pickIdx(me.cA,rng());if(j!==i&&j<L){me.st[j].ast++;a=' (ast '+nm(me.live[j])+')'}}
+          if(rng()<.03){const hit=rng()<p.ft;if(st){st.fta++;if(hit){st.ftm++;st.pts++}}if(hit)pts++}
+          if(parts)parts.push(nm(p)+(is3?' 3PT':' 2PT')+' made'+a);
+          break;
+        }
+        if(parts)parts.push(nm(p)+(is3?' 3PT':' 2PT')+' miss');
+        missed=true;
       }
-      s.score[i]=tot+ctx.bench+2.5*gauss(rng);
+      if(missed){
+        const off=rng()<pOreb[o],tm=off?me:op,j=pickIdx(tm.cR,rng()),tl=tm.live.length;
+        tm.rebTot++;if(j<tl)tm.st[j].reb++;
+        if(parts)parts.push((j<tl?nm(tm.live[j]):'Bench')+(off?' offensive':' defensive')+' rebound');
+        if(!off)break;
+      }
     }
+    return{pts,parts};
   }
-  const A=sides[0],H=sides[1],margin=new Float32Array(N),total=new Float32Array(N);
-  let winH=0;
-  for(let i=0;i<N;i++){margin[i]=H.score[i]-A.score[i];total[i]=H.score[i]+A.score[i];if(margin[i]>0)winH++;else if(margin[i]===0)winH+=.5}
-  const q=(arr,p)=>{const s=Float32Array.from(arr).sort();return s[Math.min(N-1,Math.floor(p*N))]};
-  const bins=(arr,lo,step,count)=>{const c=new Array(count).fill(0);for(let i=0;i<N;i++){c[Math.max(0,Math.min(count-1,Math.floor((arr[i]-lo)/step)))]++}return c};
-  const medTot=q(total,.5);
-  sides.forEach(s=>s.players.forEach(p=>{
-    p.ge={};p.mean={};
-    SK.forEach(k=>{
-      const ge=new Float32Array(82),cnt=new Uint32Array(81);let sum=0;
-      for(let i=0;i<N;i++){const v=Math.min(80,p.raw[k][i]);cnt[v]++;sum+=v}
-      for(let v=80;v>=0;v--)ge[v]=ge[v+1]+cnt[v]/N;
-      p.ge[k]=ge;p.mean[k]=sum/N;
-    });
-    p.p10=Math.round(q(p.raw.pts,.1));p.p90=Math.round(q(p.raw.pts,.9));
-    delete p.raw;delete p.gs;delete p.cum;
-  }));
-  return{game,N,sides:sides.map(s=>({t:s.t,home:s.home,players:s.players,out:s.out,bump:s.bump,mean:mean(Array.from(s.score))})),
-    winH:winH/N,winA:1-winH/N,
-    margin:{mean:mean(Array.from(margin)),med:q(margin,.5),p10:q(margin,.1),p90:q(margin,.9),bins:bins(margin,-40,4,20)},
-    total:{med:medTot,p10:q(total,.1),p90:q(total,.9),lo:Math.floor(medTot/4)*4-40,bins:bins(total,Math.floor(medTot/4)*4-40,4,20)}};
+  const first=rng()<.5?0:1;let total=2*Pn;
+  for(let k=0;k<total;k++){
+    const o=(k+first)&1,q=Math.min(4,Math.floor(4*k/total)+1),lead=S[o]-S[1-o];
+    if(!garb&&k>=total*.75&&Math.abs(S[0]-S[1])>=20&&rng()<.85)garb=true;           /* garbage time: starters sit */
+    if(q===4&&lead<=-6&&!extraDone&&k<total-4&&rng()<.5){total+=2;extraDone=true}   /* trailing team speeds the game up */
+    const r=poss(o,q,lead);S[o]+=r.pts;qs[q-1][o]+=r.pts;
+    if(log)log.push({q:'Q'+q,k:k+1,team:T[o].team,text:r.parts.join(' → '),score:S[0]+'-'+S[1]});
+  }
+  let ot=0;
+  while(S[0]===S[1]&&ot<4){
+    ot++;garb=false;const n=Math.round(Pn*5/48)*2;
+    for(let k=0;k<n;k++){const o=(k+first)&1,r=poss(o,5,S[o]-S[1-o]);S[o]+=r.pts;if(log)log.push({q:'OT'+ot,k:k+1,team:T[o].team,text:r.parts.join(' → '),score:S[0]+'-'+S[1]})}
+  }
+  return{S,ot,qs,side,Pn};
+}
+const rngFor=(base,i)=>mulberry32(hashStr(base+'|'+i));
+/* Calibration: before using a team in a real game, play its healthy roster against a copy of itself (neutral matchup) and
+   nudge the engine until it reproduces each player's own averages. Matchups, injuries and game script are layered on top of that. */
+const CALC=new Map(),clampN=(x,a,b)=>Math.max(a,Math.min(b,x));
+function runBaseline(M,n,tag){
+  const R=M.t.map(t=>({pts:t.pm.map(()=>0),reb:t.pm.map(()=>0),ast:t.pm.map(()=>0),teamReb:0}));
+  for(let i=0;i<n;i++){
+    const r=playGame(M,rngFor(tag,i),null);
+    for(let t=0;t<2;t++){const sd=r.side[t];sd.live.forEach((p,j)=>{const st=sd.st[j];R[t].pts[p.idx]+=st.pts;R[t].reb[p.idx]+=st.reb;R[t].ast[p.idx]+=st.ast});R[t].teamReb+=sd.rebTot}
+  }
+  return R.map(x=>({pts:x.pts.map(v=>v/n),reb:x.reb.map(v=>v/n),ast:x.ast.map(v=>v/n),teamReb:x.teamReb/n}));
+}
+function calibrate(team){
+  const key=team+'|'+D.updated;if(CALC.has(key))return CALC.get(key);
+  const T1=buildTeamModel(team,'',1,true),T2=buildTeamModel(team,'',1,true),neutral={team:{mk:1,ast:1,bR:.06},pl:{}};
+  if(T1.pm.length<5||T2.pm.length<5){CALC.set(key,neutral);return neutral}
+  const M={t:[T1,T2]},n=350,sum=a=>a.reduce((x,y)=>x+y,0),tgt=T1.pm.map(p=>({pts:p.apts,reb:p.areb,ast:p.aast}));
+  const b1=runBaseline(M,n,'cal1'+team),avg=(k)=>b1[0][k].map((v,i)=>(v+b1[1][k][i])/2);
+  const sp=sum(avg('pts')),sa=sum(avg('ast')),tp=sum(tgt.map(x=>x.pts)),ta=sum(tgt.map(x=>x.ast)),tr=sum(tgt.map(x=>x.reb)),teamReb=(b1[0].teamReb+b1[1].teamReb)/2;
+  const cal={mk:clampN(tp/Math.max(1,sp),.9,1.1),ast:clampN(ta/Math.max(1,sa),.6,1.4),bR:clampN(1-tr/Math.max(1,teamReb),.02,.25)};
+  T1.cal=cal;T2.cal=cal;
+  const b2=runBaseline(M,n,'cal2'+team),pl={};
+  T1.pm.forEach((p,i)=>{
+    const a=k=>(b2[0][k][i]+b2[1][k][i])/2;
+    pl[p.n]={cu:clampN(Math.pow(tgt[i].pts/Math.max(.3,a('pts')),.8),.7,1.4),cr:clampN(tgt[i].reb/Math.max(.2,a('reb')),.6,1.6),ca:clampN(tgt[i].ast/Math.max(.2,a('ast')),.6,1.6)};
+  });
+  const out={team:cal,pl};CALC.set(key,out);return out;
+}
+function applyCal(t){const c=calibrate(t.team);t.cal=c.team;t.pm.forEach(p=>{const q=c.pl[p.n];if(q){p.cu=q.cu;p.cr=q.cr;p.ca=q.ca}})}
+function simulateGame(game,N,baseSeed,keepRaw){
+  const ctx=teamCtx(),dmul=t=>{const x=ctx.T[t];return x?Math.max(.9,Math.min(1.1,1+.9*(x.allowed/ctx.lg-1))):1};
+  const tA=buildTeamModel(game.a,game.h,dmul(game.h)),tH=buildTeamModel(game.h,game.a,dmul(game.a));
+  if(tA.pm.length<5)return{error:`Not enough player data for ${game.a}.`};
+  if(tH.pm.length<5)return{error:`Not enough player data for ${game.h}.`};
+  applyCal(tA);applyCal(tH);
+  const M={t:[tA,tH]};
+  const raw=M.t.map(t=>t.pm.map(()=>({pts:new Uint8Array(N),reb:new Uint8Array(N),ast:new Uint8Array(N),tpm:new Uint8Array(N)})));
+  const minSum=M.t.map(t=>t.pm.map(()=>0)),played=M.t.map(t=>t.pm.map(()=>0));
+  const sA=new Int16Array(N),sH=new Int16Array(N),otA=new Uint8Array(N);
+  for(let i=0;i<N;i++){
+    const r=playGame(M,rngFor(baseSeed,i),null);
+    for(let t=0;t<2;t++){const sd=r.side[t];for(let j=0;j<sd.live.length;j++){const p=sd.live[j],st=sd.st[j],a=raw[t][p.idx];a.pts[i]=Math.min(255,st.pts);a.reb[i]=Math.min(255,st.reb);a.ast[i]=Math.min(255,st.ast);a.tpm[i]=Math.min(255,st.tpm);minSum[t][p.idx]+=sd.m[j];played[t][p.idx]++}}
+    sA[i]=r.S[0];sH[i]=r.S[1];otA[i]=r.ot;
+  }
+  const margin=new Int16Array(N),total=new Int16Array(N);let winH=0,ots=0;
+  for(let i=0;i<N;i++){margin[i]=sH[i]-sA[i];total[i]=sH[i]+sA[i];if(margin[i]>0)winH++;else if(margin[i]===0)winH+=.5;if(otA[i])ots++}
+  const q=(arr,p)=>{const s=Int16Array.from(arr).sort();return s[Math.min(N-1,Math.floor(p*N))]};
+  const bins=(arr,lo,step,cnt)=>{const c=new Array(cnt).fill(0);for(let i=0;i<N;i++)c[Math.max(0,Math.min(cnt-1,Math.floor((arr[i]-lo)/step)))]++;return c};
+  const medT=q(total,.5),medM=q(margin,.5);
+  const sides=M.t.map((T,t)=>({t:T.team,home:t===1,out:T.out,boost:T.boost,defMult:T.defMult,
+    mean:mean(Array.from(t?sH:sA)),
+    players:T.pm.map((p,k)=>{
+      const ge={},mn={};
+      SK.forEach(key=>{const a=raw[t][k][key],cnt=new Uint32Array(81);let s=0;for(let i=0;i<N;i++){const v=Math.min(80,a[i]);cnt[v]++;s+=v}const g=new Float32Array(82);for(let v=80;v>=0;v--)g[v]=g[v+1]+cnt[v]/N;ge[key]=g;mn[key]=s/N});
+      mn.min=played[t][k]?minSum[t][k]/played[t][k]:0;
+      return{n:p.n,lvl:p.lvl,idx:k,starter:!!p.starter,mean:mn,ge,play:played[t][k]/N,boost:T.boost,fpts:p.fpts,nvs:p.nvs,season:p.season,vsAvg:p.vsAvg,raw:keepRaw?raw[t][k]:null};
+    })}));
+  return{game,N,seed:baseSeed,M,sides,winH:winH/N,winA:1-winH/N,margin:{arr:margin,med:medM,p10:q(margin,.1),p90:q(margin,.9),bins:bins(margin,-40,4,20)},
+    total:{arr:total,med:medT,p10:q(total,.1),p90:q(total,.9),lo:Math.floor(medT/4)*4-40,bins:bins(total,Math.floor(medT/4)*4-40,4,20)},
+    scoreA:sA,scoreH:sH,ot:otA,otPct:ots/N,keepRaw};
 }
 const SIMC=new Map();
 function getSim(game,N,seed){
   const k=gKey(game)+'|'+N+'|'+seed;
-  if(!SIMC.has(k)){if(SIMC.size>80)SIMC.delete(SIMC.keys().next().value);SIMC.set(k,simulate(game,N,seed))}
+  if(!SIMC.has(k)){if(SIMC.size>60)SIMC.delete(SIMC.keys().next().value);SIMC.set(k,simulateGame(game,N,seed,false))}
   return SIMC.get(k);
 }
 
-/* ---------- simulator tab ---------- */
+/* ======================================================================
+   SIMULATOR TAB
+   ====================================================================== */
+const pct=x=>Math.round(x*100);
+const amer2p=o=>o<0?-o/(-o+100):100/(o+100);
+const p2amer=p=>p<=0||p>=1?'—':(p>=.5?'-'+Math.round(p/(1-p)*100):'+'+Math.round((1-p)/p*100));
 const sgDD=makeDD($('sgDD'),{placeholder:'Pick a game'});
-const snSel=makeSelect($('snDD'),[['5000','5,000 sims'],['10000','10,000 sims'],['25000','25,000 sims']],'10000',()=>runSim());
-let simBump=0,simGame=null,simStats=new Set(KSTATS),simShowAll=false;
+const snSel=makeSelect($('snDD'),[['5000','5,000 games'],['10000','10,000 games'],['25000','25,000 games']],'10000',()=>runSim());
+const SIMST={run:0,sim:null,game:null,mk:{},props:[],scen:'all',allKal:false,note:''};
+const MKT={};   /* spread/total/odds read from ESPN's scoreboard when it has them */
+function readOdds(events){
+  (events||[]).forEach(ev=>{try{
+    const comp=ev.competitions[0],cs=comp.competitors,o=(comp.odds||[])[0];if(!o)return;
+    const away=fixAb(cs.find(c=>c.homeAway==='away').team.abbreviation),home=fixAb(cs.find(c=>c.homeAway==='home').team.abbreviation);
+    const m=String(o.details||'').match(/^([A-Z]{2,4})\s+([+-]?\d+(?:\.\d+)?)$/);
+    MKT[away+'@'+home]={fav:m?fixAb(m[1]):null,line:m?parseFloat(m[2]):null,total:parseFloat(o.overUnder)||null,src:(o.provider&&o.provider.name)||'ESPN'};
+  }catch(e){}});
+}
 function simRefresh(){
   const its=dayGames.map(g=>({value:gKey(g),html:`<span class="gm-logos">${tlogo(g.a)}<span class="gm-at">@</span>${tlogo(g.h)}</span><span>${g.a} @ ${g.h}</span><span class="dt">${dFmt(g.d,{weekday:'short',month:'short',day:'numeric'})}</span>`}));
-  const keep=its.some(i=>i.value===(simGame?gKey(simGame):''));
+  const cur=SIMST.game?gKey(SIMST.game):'';const keep=its.some(i=>i.value===cur);
   sgDD.setItems(its);sgDD.setDisabled(!its.length);
-  if(!keep){simGame=dayGames[0]||null}
-  sgDD.setValue(simGame?gKey(simGame):'');sgDD.setPlaceholder(its.length?'Pick a game':(scheduleLoaded()?'No games':'Schedule not loaded'));
+  if(!keep){SIMST.game=dayGames[0]||null;SIMST.run=0;SIMST.mk={};SIMST.props=[];SIMST.scen='all'}
+  sgDD.setValue(SIMST.game?gKey(SIMST.game):'');sgDD.setPlaceholder(its.length?'Pick a game':(scheduleLoaded()?'No games':'Schedule not loaded'));
   if(curTab==='sim')runSim();
 }
-sgDD.onChange=v=>{simGame=dayGames.find(g=>gKey(g)===v)||null;simBump=0;runSim()};
+sgDD.onChange=v=>{SIMST.game=dayGames.find(g=>gKey(g)===v)||null;SIMST.run=0;SIMST.mk={};SIMST.props=[];SIMST.scen='all';runSim()};
 function simShow(){simRefresh()}
-$('simgo').addEventListener('click',()=>{simBump++;runSim()});
-const pct=x=>Math.round(x*100);
+$('simgo').addEventListener('click',()=>runSim());
 function histHTML(counts,tipFn,colorFn){const mx=Math.max(...counts,1);return `<div class="hist">${counts.map((c,i)=>`<i title="${esc(tipFn(i,c))}" style="height:${Math.max(2,c/mx*100)}%;background:${colorFn(i)}"></i>`).join('')}</div>`}
 function runSim(){
   const out=$('simout');
-  if(!simGame){out.innerHTML='<div class="sub" style="padding:14px 2px">'+(scheduleLoaded()?'No games on the days you picked.':'No schedule saved for these dates yet. It fills in on the next data update.')+'</div>';return}
-  out.innerHTML='<div class="sub" style="padding:14px 2px">Playing the game thousands of times…</div>';
+  if(!SIMST.game){out.innerHTML='<div class="sub" style="padding:14px 2px">'+(scheduleLoaded()?'No games on the days you picked.':'No schedule saved for these dates yet. It fills in on the next data update.')+'</div>';return}
+  const N=+snSel.getValue();
+  out.innerHTML=`<div class="sub" style="padding:14px 2px">Playing ${N.toLocaleString()} games, one possession at a time…</div>`;
   setTimeout(()=>{
-    const N=+snSel.getValue(),sim=getSim(simGame,N,hashStr(gKey(simGame))+simBump*7919);
-    renderSim(sim);
-  },20);
+    const seed=(Math.random()*4294967296)>>>0,t0=performance.now();
+    const sim=simulateGame(SIMST.game,N,seed,true);
+    if(sim.error){out.innerHTML=`<div class="sub" style="padding:14px 2px">${esc(sim.error)}</div>`;return}
+    SIMST.prev=SIMST.sim&&SIMST.sim.game===sim.game?{winH:SIMST.sim.winH,h:SIMST.sim.sides[1].t,med:SIMST.sim.margin.med,tot:SIMST.sim.total.med}:null;SIMST.sim=sim;SIMST.run++;SIMST.ms=Math.round(performance.now()-t0);
+    renderSim();
+  },30);
 }
-function renderSim(sim){
-  const g=sim.game,[A,H]=sim.sides,favH=sim.winH>=.5,fav=favH?H.t:A.t,fm=Math.abs(sim.margin.med);
-  const teamCol=(s,w,right)=>`<div class="sim-team${right?' right':''}">${tlogo(s.t,'lg')}<div><b>${s.t}</b><small>${s.home?'Home':'Away'} · projected ${Math.round(s.mean)}</small></div><span class="sim-pct">${pct(w)}%</span></div>`;
-  const tabl=s=>{
-    const ps=[...s.players].sort((a,b)=>b.mean.pts-a.mean.pts);
-    return `<div class="sim-card"><div class="sim-card-h">${tlogo(s.t)}<b>${s.t}</b></div><div class="pm-scroll"><table class="pm-t"><tr><th>Player</th><th>PTS</th><th>REB</th><th>AST</th><th>3PM</th><th>PTS range</th></tr>
-    ${ps.map(p=>`<tr><td>${ph(p.n)}${nameLink(p.n,g.d)}${injBadge(p.n)}${p.lvl===1?`<span class="sub"> plays in ${pct(p.played/sim.N)}%</span>`:''}</td><td><b>${p.mean.pts.toFixed(1)}</b></td><td>${p.mean.reb.toFixed(1)}</td><td>${p.mean.ast.toFixed(1)}</td><td>${p.mean.tpm.toFixed(1)}</td><td class="sub">${p.p10}–${p.p90}</td></tr>`).join('')||'<tr><td colspan="6" class="sub">No player data for this team.</td></tr>'}</table></div>
-    ${s.out.length?`<div class="out-line">Out: ${s.out.map(n=>`<b>${esc(n)}</b>${injShort(n)?' ('+esc(injShort(n))+')':''}`).join(', ')}${(s.bump.pts>1.02)?` · the sim gives the others about ${Math.round((s.bump.pts-1)*100)}% more scoring`:''}</div>`:''}</div>`;
-  };
+const dec1=x=>x==null?'—':x.toFixed(1);
+function renderSim(){
+  const sim=SIMST.sim,g=sim.game,[A,H]=sim.sides,favH=sim.winH>=.5,fav=favH?H.t:A.t,fm=Math.abs(sim.margin.med);
+  cleanDDs();
+  const key=g.a+'@'+g.h,od=MKT[key];
+  if(!SIMST.mk.init){
+    SIMST.mk={init:true,team:od&&od.fav||H.t,line:od&&od.line!=null?String(od.line):'',total:od&&od.total?String(od.total):'',sOdds:'-110',tOdds:'-110',mlA:'',mlH:'',from:od?od.src:''};
+    if(od&&od.fav&&od.line!=null)SIMST.mk.team=od.fav;
+  }
+  const mk=SIMST.mk;
+  const teamCol=(s,w,right)=>`<div class="sim-team${right?' right':''}">${tlogo(s.t,'lg')}<div><b>${s.t}</b><small>${s.home?'Home':'Away'} · ${Math.round(s.mean)} pts</small></div><span class="sim-pct">${pct(w)}%</span></div>`;
   $('simout').innerHTML=`
+  <div class="sim-meta">Run ${SIMST.run} · ${sim.N.toLocaleString()} games · ${(SIMST.ms/1000).toFixed(1)}s · every click plays a brand new set of games${SIMST.prev?` · last run had ${SIMST.prev.h} at ${(SIMST.prev.winH*100).toFixed(1)}%, median total ${SIMST.prev.tot}`:''}${SHOT_EST?' · <span class="warn" style="display:inline">shot detail is estimated until the next data update</span>':''}</div>
   <div class="sim-head">${teamCol(A,sim.winA,false)}<div class="sim-bar"><i class="a" style="width:${sim.winA*100}%"></i><i class="h" style="width:${sim.winH*100}%"></i></div>${teamCol(H,sim.winH,true)}</div>
   <div class="splits sim-splits">
     <div class="split"><small>Favorite</small><b>${fav} by ${fm.toFixed(1)}</b></div>
     <div class="split"><small>Projected score</small><b>${A.t} ${Math.round(A.mean)} · ${H.t} ${Math.round(H.mean)}</b></div>
-    <div class="split"><small>Total (median)</small><b>${sim.total.med.toFixed(1)}</b><span class="sub"> ${sim.total.p10.toFixed(0)}–${sim.total.p90.toFixed(0)}</span></div>
-    <div class="split"><small>Margin range (80%)</small><b>${sim.margin.p10.toFixed(0)} to ${sim.margin.p90.toFixed(0)}</b></div>
+    <div class="split"><small>Total (median)</small><b>${sim.total.med}</b><span class="sub"> ${sim.total.p10}–${sim.total.p90}</span></div>
+    <div class="split"><small>Overtime</small><b>${(sim.otPct*100).toFixed(1)}%</b></div>
   </div>
   <div class="hist-row">
-    <div><div class="sub">Final margin (home minus away), ${sim.N.toLocaleString()} games</div>${histHTML(sim.margin.bins,(i,c)=>`${-40+i*4} to ${-36+i*4}: ${(c/sim.N*100).toFixed(1)}%`,i=>i>=10?'var(--g)':'var(--y)')}<div class="hist-ax"><span>${A.t} wins</span><span>${H.t} wins</span></div></div>
+    <div><div class="sub">Final margin (home minus away)</div>${histHTML(sim.margin.bins,(i,c)=>`${-40+i*4} to ${-36+i*4}: ${(c/sim.N*100).toFixed(1)}%`,i=>i>=10?'var(--g)':'var(--y)')}<div class="hist-ax"><span>${A.t} wins</span><span>${H.t} wins</span></div></div>
     <div><div class="sub">Combined score</div>${histHTML(sim.total.bins,(i,c)=>`${sim.total.lo+i*4} to ${sim.total.lo+i*4+4}: ${(c/sim.N*100).toFixed(1)}%`,()=>'#5b7a91')}<div class="hist-ax"><span>${sim.total.lo}</span><span>${sim.total.lo+80}</span></div></div>
   </div>
-  <div class="pm-sec">Player projections</div>
-  <div class="sim-two">${tabl(A)}${tabl(H)}</div>
-  <div class="pm-sec">Props: sim vs Kalshi</div>
-  <div id="simprops"></div>
-  <details class="how"><summary>How the sim works</summary><div class="sub" style="line-height:1.65;margin-top:8px">Each simulated game, every healthy player is given a stat line drawn from one of his own recent games (recent games count more). Then the whole game gets a shared pace, each team gets its own good-or-bad night, home court adds about 2.5 points, and each team's scoring is nudged by how well the other team defends. When a teammate is out, the others pick up some of his role, unless the recent games already show him missing. Questionable players play in 75% of the games. Team scores add a typical bench total, so the exact scores are estimates, but the win chance, margin, and each player's range are what to look at. It doesn't know about rest, travel, or lineup news.</div></details>`;
-  renderSimProps(sim);
+
+  <div class="pm-sec">Market edges</div>
+  <div class="sub">Type the lines${mk.from?` (spread and total pre-filled from ${esc(mk.from)})`:''} and the sim shows how often each side wins, next to what the odds imply.</div>
+  <div class="mk-grid">
+    <div class="field"><label>${A.t} moneyline</label><input id="mkMlA" type="text" inputmode="text" autocomplete="off" placeholder="e.g. +150" value="${esc(mk.mlA)}"></div>
+    <div class="field"><label>${H.t} moneyline</label><input id="mkMlH" type="text" inputmode="text" autocomplete="off" placeholder="e.g. -170" value="${esc(mk.mlH)}"></div>
+    <div class="field"><label>Spread team</label><div id="mkTeam"></div></div>
+    <div class="field"><label>Spread line</label><input id="mkLine" type="number" step="0.5" placeholder="e.g. -3.5" value="${esc(mk.line)}"></div>
+    <div class="field"><label>Spread odds</label><input id="mkSO" type="text" inputmode="text" autocomplete="off" value="${esc(mk.sOdds)}"></div>
+    <div class="field"><label>Total</label><input id="mkTot" type="number" step="0.5" placeholder="e.g. ${sim.total.med}.5" value="${esc(mk.total)}"></div>
+    <div class="field"><label>Total odds</label><input id="mkTO" type="text" inputmode="text" autocomplete="off" value="${esc(mk.tOdds)}"></div>
+  </div>
+  <div id="mkres"></div>
+
+  <div class="pm-sec">Player averages (sim) and matchups</div>
+  <div class="sim-two" id="simplayers"></div>
+
+  <div class="pm-sec">Player prop hit rates</div>
+  <div class="sub">Median and middle half of outcomes, with the exact Over and Under rate. Add any prop, or use Kalshi's lines.</div>
+  <div class="prop-add"><div class="field"><label>Player</label><div id="ppPlayer"></div></div><div class="field"><label>Stat</label><div id="ppStat"></div></div><div class="field"><label>Line</label><input id="ppLine" type="number" step="0.5" placeholder="e.g. 24.5"></div><div class="field"><button id="ppAdd" class="action-btn">Add prop</button></div></div>
+  <div id="ppres"></div>
+
+  <div class="pm-sec">Script filter</div>
+  <div class="sub">Look only at the games where a certain story played out, and see how each player's median changes.</div>
+  <div class="fields" style="grid-template-columns:minmax(240px,1fr);margin-top:10px"><div class="field"><label>Scenario</label><div id="scSel"></div></div></div>
+  <div id="scres"></div>
+
+  <div class="pm-sec">Sample game (closest to the median outcome)</div>
+  <div id="sgres"></div>
+
+  <details class="how"><summary>How the sim works</summary><div class="sub" style="line-height:1.65;margin-top:8px">Each game is played one possession at a time, about ${Math.round(sim.M.t[0].Pposs/1)} per team. A possession starts by picking who has the ball, weighted by each player's usage and the minutes he's expected to play. He then turns it over, goes to the free-throw line, or shoots. A shot uses his own two-point or three-point percentage, nudged by how well the other team defends and by how he has done against this opponent before (pulled toward his normal when the sample is small). Makes can be assisted, misses are rebounded by either team, and offensive rebounds keep the possession alive. When a teammate is out, the shots and minutes go to the players who are left, unless the recent games already show him missing. Questionable players play in 75% of games. The game script matters too: a trailing team shoots more threes late, the pace shifts, and in a blowout the starters sit. Overtime is played out if it's tied. Players' exact rates come from their last 25 games, with recent games counting more. It doesn't know about rest, travel, or lineup news.</div></details>`;
+  /* market form */
+  makeSelect($('mkTeam'),[[A.t,A.t],[H.t,H.t]],mk.team,v=>{mk.team=v;renderMarket()});
+  [['mkMlA','mlA'],['mkMlH','mlH'],['mkLine','line'],['mkSO','sOdds'],['mkTot','total'],['mkTO','tOdds']].forEach(([id,k])=>$(id).addEventListener('input',()=>{mk[k]=$(id).value;renderMarket();renderScen()}));
+  renderMarket();
+  /* players */
+  $('simplayers').innerHTML=[A,H].map((s,t)=>playerTable(sim,s,t)).join('');
+  /* props */
+  const all=[];sim.sides.forEach((s,t)=>s.players.forEach((p,k)=>all.push({v:t+'|'+k,n:p.n,html:`${ph(p.n)}<span>${esc(p.n)}</span><span class="dt">${s.t}</span>`})));
+  const ppP=makeDD($('ppPlayer'),{placeholder:'Pick a player'});ppP.setItems(all.map(x=>({value:x.v,html:x.html})));
+  const ppS=makeSelect($('ppStat'),SIM_STATS.map(s=>[s,s]),'PTS');
+  $('ppAdd').onclick=()=>{const v=ppP.getValue(),line=parseFloat($('ppLine').value);if(!v||isNaN(line))return;SIMST.props.push({v,stat:ppS.getValue(),line});$('ppLine').value='';renderProps()};
+  renderProps();
+  /* scenarios */
+  const sc=makeSelect($('scSel'),[['all','All games']],SIMST.scen,v=>{SIMST.scen=v;renderScen()});SIMST.scDD=sc;
+  renderScen();
+  renderSample();
 }
-function propRowsFor(sim){
-  const rows=[],g=sim.game;
-  sim.sides.forEach(s=>s.players.forEach(p=>KSTATS.forEach(st=>{
-    const ks=kalFor(p.n,g.d,st);if(!ks)return;
-    Object.keys(ks).forEach(N=>{const c=ks[N],pr=p.ge[ST2K[st]][+N]||0;rows.push({n:p.n,team:s.t,st,N:+N,c,p:pr,edge:pr-c/100,ev:pr*100/c-1,pl:p})});
-  })));
+const SIM_STATS=['PTS','REB','AST','3PM','PRA','PTS+REB','PTS+AST','REB+AST'];
+const COMBO={PRA:['pts','reb','ast'],'PTS+REB':['pts','reb'],'PTS+AST':['pts','ast'],'REB+AST':['reb','ast'],PTS:['pts'],REB:['reb'],AST:['ast'],'3PM':['tpm']};
+function statArr(sim,t,k,stat){
+  const c=sim.cache||(sim.cache={}),key=t+'|'+k+'|'+stat;if(c[key])return c[key];
+  const r=sim.sides[t].players[k].raw,parts=COMBO[stat],a=new Uint16Array(sim.N);
+  for(let i=0;i<sim.N;i++){let s=0;for(const q of parts)s+=r[q][i];a[i]=s}
+  return c[key]=a;
+}
+function summarize(arr,line,mask){
+  const cnt=new Uint32Array(260);let n=0,sum=0,over=0,under=0,push=0;
+  for(let i=0;i<arr.length;i++){if(mask&&!mask[i])continue;const v=arr[i];cnt[Math.min(259,v)]++;n++;sum+=v;if(v>line)over++;else if(v<line)under++;else push++}
+  const qv=p=>{let c=0,t=p*n;for(let v=0;v<260;v++){c+=cnt[v];if(c>=t&&c>0)return v}return 0};
+  return{n,mean:n?sum/n:0,med:qv(.5),p25:qv(.25),p75:qv(.75),over:n?over/n:0,under:n?under/n:0,push:n?push/n:0};
+}
+function playerTable(sim,s,t){
+  const ps=[...s.players].sort((a,b)=>b.mean.min-a.mean.min||b.mean.pts-a.mean.pts),opp=sim.sides[1-t],ctx=teamCtx(),oa=ctx.T[opp.t];
+  const dd=oa?oa.allowed-ctx.lg:0;
+  const cell=(v,sea,vs)=>`<td><b>${dec1(v)}</b><small class="sm2">${sea==null?'':'S '+dec1(sea)}${vs!=null?' · vs '+dec1(vs):''}</small></td>`;
+  return `<div class="sim-card"><div class="sim-card-h">${tlogo(s.t)}<b>${s.t}</b><span class="sub" style="margin-left:auto">faces ${opp.t}${oa&&Math.abs(dd)>=1?` · they allow ${dd>0?'+':''}${dd.toFixed(1)} pts vs average`:''}</span></div>
+  <div class="pm-scroll"><table class="pm-t"><tr><th>Player</th><th>MIN</th><th>PTS</th><th>REB</th><th>AST</th><th>3PM</th></tr>
+  ${ps.map(p=>{const mu=Math.round((p.fpts-1)*100),vs=p.vsAvg;return `<tr><td>${ph(p.n)}${nameLink(p.n,sim.game.d)}${injBadge(p.n)}${p.lvl===1?`<span class="sub"> plays in ${pct(p.play)}%</span>`:''}${Math.abs(mu)>=2?`<span class="mu ${mu>0?'g':'r'}" title="His scoring rate against ${opp.t} compared with his normal">${mu>0?'+':''}${mu}% vs ${opp.t}</span>`:''}</td>
+    <td><b>${dec1(p.mean.min)}</b><small class="sm2">${p.season.min==null?'':'S '+dec1(p.season.min)}</small></td>
+    ${cell(p.mean.pts,p.season.pts,vs&&vs.pts)}${cell(p.mean.reb,p.season.reb,vs&&vs.reb)}${cell(p.mean.ast,p.season.ast,vs&&vs.ast)}${cell(p.mean.tpm,p.season.tpm,vs&&vs.tpm)}</tr>`}).join('')}</table></div>
+  <div class="sub" style="margin-top:6px">Big number = sim average. S = his season average${ps.some(p=>p.vsAvg)?`, vs = his average against ${opp.t}`:''}.</div>
+  ${s.out.length?`<div class="out-line">Out: ${s.out.map(n=>`<b>${esc(n)}</b>${injShort(n)?' ('+esc(injShort(n))+')':''}`).join(', ')}${s.boost>1.02?` · the others are projected for about ${Math.round((s.boost-1)*100)}% more minutes`:''}</div>`:''}</div>`;
+}
+function marketRows(){
+  const sim=SIMST.sim,mk=SIMST.mk,[A,H]=sim.sides,N=sim.N,rows=[];
+  const mA=sim.margin.arr;
+  const val=x=>x===''||x==null||isNaN(parseFloat(x))?null:parseFloat(x);
+  const row=(label,p,odds,pushP)=>{const imp=odds!=null&&Math.abs(odds)>=100?amer2p(odds):null;rows.push({label,p,imp,edge:imp==null?null:p-imp,push:pushP||0})};
+  const mlA=val(mk.mlA),mlH=val(mk.mlH);
+  row(`${A.t} wins`,sim.winA,mlA);row(`${H.t} wins`,sim.winH,mlH);
+  const L=val(mk.line);
+  if(L!=null){
+    const isH=mk.team===H.t;let c=0,pu=0;
+    for(let i=0;i<N;i++){const m=(isH?mA[i]:-mA[i])+L;if(m>0)c++;else if(m===0)pu++}
+    const so=val(mk.sOdds);
+    row(`${mk.team} ${L>0?'+':''}${L} covers`,c/N,so,pu/N);
+    row(`${isH?A.t:H.t} ${-L>0?'+':''}${-L} covers`,(N-c-pu)/N,so,pu/N);
+  }
+  const Tt=val(mk.total);
+  if(Tt!=null){
+    let o=0,pu=0;const ta=sim.total.arr;for(let i=0;i<N;i++){if(ta[i]>Tt)o++;else if(ta[i]===Tt)pu++}
+    const to=val(mk.tOdds);row(`Over ${Tt}`,o/N,to,pu/N);row(`Under ${Tt}`,(N-o-pu)/N,to,pu/N);
+  }
   return rows;
 }
-function renderSimProps(sim){
-  const box=$('simprops');
-  if(!kalOn()){box.innerHTML='<div class="sub">Kalshi prices haven\'t loaded, so there\'s nothing to compare to yet.</div>';return}
-  let rows=propRowsFor(sim);
-  if(!rows.length){box.innerHTML='<div class="sub">Kalshi doesn\'t list player markets for this game yet. They usually appear the day before.</div>';return}
-  rows=rows.filter(r=>simStats.has(r.st)).sort((a,b)=>b.edge-a.edge);
-  const shown=simShowAll?rows:rows.slice(0,15);
-  box.innerHTML=`<div class="chips" id="simchips"><span>Stats</span>${KSTATS.map(s=>`<label class="chip"><input type="checkbox" value="${s}"${simStats.has(s)?' checked':''}>${s}</label>`).join('')}</div>
-  <div class="pm-scroll"><table class="pm-t" id="proptbl"><tr><th>Player</th><th>Pick</th><th>Sim</th><th>Kalshi</th><th>Edge</th><th>Value</th></tr>
-  ${shown.map((r,i)=>`<tr data-r="${i}" class="clk"><td>${ph(r.n)}${nameLink(r.n,sim.game.d)}${injBadge(r.n)}</td><td>Over ${r.N-.5} ${r.st} <span class="sub">(${r.N}+)</span></td><td><b class="${cls(r.p)}">${pct(r.p)}%</b></td><td>${kfmt(r.c)}</td><td><b class="${r.edge>=.05?'g':r.edge<=-.05?'r':''}">${r.edge>=0?'+':''}${(r.edge*100).toFixed(0)}</b></td><td class="${r.ev>=0?'g':'r'}">${r.ev>=0?'+':''}${Math.round(r.ev*100)}%</td></tr>`).join('')||'<tr><td colspan="6" class="sub">Pick at least one stat.</td></tr>'}</table></div>
-  ${rows.length>15?`<button class="sm" id="simmore" style="margin-top:10px">${simShowAll?'Show fewer':'Show all '+rows.length}</button>`:''}
-  <div class="sub" style="margin-top:8px">Edge is the sim's chance minus Kalshi's price, in points. Value is the expected profit on each $1 if the sim is right. Tap a row to see the player's spread of outcomes.</div>`;
-  $('simchips').onchange=()=>{simStats=new Set([...document.querySelectorAll('#simchips input:checked')].map(x=>x.value));renderSimProps(sim)};
-  if($('simmore'))$('simmore').onclick=()=>{simShowAll=!simShowAll;renderSimProps(sim)};
-  $('proptbl').onclick=e=>{
-    if(e.target.closest('.pname'))return;
-    const tr=e.target.closest('tr[data-r]');if(!tr)return;
-    const nx=tr.nextElementSibling;if(nx&&nx.classList.contains('dist')){nx.remove();return}
-    const r=shown[+tr.dataset.r],ge=r.pl.ge[ST2K[r.st]];
-    let lo=0,hi=80;while(lo<80&&ge[lo+1]>.985)lo++;while(hi>lo&&ge[hi]<.015)hi--;
-    const vals=[];for(let v=lo;v<=hi;v++)vals.push(v);
-    const pmf=vals.map(v=>ge[v]-ge[v+1]);
-    const row=document.createElement('tr');row.className='dist';
-    row.innerHTML=`<td colspan="6"><div class="sub">${esc(r.n)} · ${r.st} across ${sim.N.toLocaleString()} games · green = ${r.N}+ (${pct(r.p)}%)</div>${histHTML(pmf,(i,c)=>`${vals[i]}: ${(c*100).toFixed(1)}%`,i=>vals[i]>=r.N?'var(--g)':'#46596a')}<div class="hist-ax"><span>${lo}</span><span>${hi}</span></div></td>`;
-    tr.after(row);
-  };
+function renderMarket(){
+  const sim=SIMST.sim,rows=marketRows();
+  $('mkres').innerHTML=`<div class="pm-scroll"><table class="pm-t"><tr><th>Market</th><th>Sim chance</th><th>Odds imply</th><th>Edge</th><th>Fair odds</th></tr>
+  ${rows.map(r=>`<tr><td><b>${esc(r.label)}</b></td><td><b class="${cls(r.p)}">${(r.p*100).toFixed(1)}%</b>${r.push>0.001?`<span class="sub"> push ${(r.push*100).toFixed(1)}%</span>`:''}</td><td>${r.imp==null?'<span class="sub">enter odds</span>':(r.imp*100).toFixed(1)+'%'}</td><td>${r.edge==null?'—':`<b class="${r.edge>=.03?'g':r.edge<=-.03?'r':''}">${r.edge>=0?'+':''}${(r.edge*100).toFixed(1)}</b>`}</td><td>${p2amer(r.p)}</td></tr>`).join('')}</table></div>
+  <div class="sub" style="margin-top:6px">The sim's own line: ${sim.winH>=.5?sim.sides[1].t:sim.sides[0].t} by ${Math.abs(sim.margin.med).toFixed(1)}, total ${sim.total.med}. Edge is in percentage points. Odds are American, like -110.</div>`;
+}
+function renderProps(){
+  const sim=SIMST.sim,rows=[];
+  SIMST.props.forEach((q,i)=>{const[t,k]=q.v.split('|').map(Number),p=sim.sides[t].players[k];rows.push({n:p.n,t,k,stat:q.stat,line:q.line,custom:i})});
+  /* Kalshi's main line for each player and stat (the one closest to a coin flip in the sim) */
+  const kal=[];
+  if(kalOn())sim.sides.forEach((s,t)=>s.players.forEach((p,k)=>KSTATS.forEach(st=>{
+    const ks=kalFor(p.n,sim.game.d,st);if(!ks)return;
+    let best=null;Object.keys(ks).map(Number).forEach(N=>{const o=p.ge[ST2K[st]][N]||0,d=Math.abs(o-.5);if(!best||d<best.d)best={N,d,c:ks[N]}});
+    if(best)kal.push({n:p.n,t,k,stat:st,line:best.N-.5,kal:best.c,kN:best.N,d:best.d});
+  })));
+  kal.sort((a,b)=>a.d-b.d);
+  const shownKal=SIMST.allKal?kal:kal.slice(0,10);
+  const all=[...rows,...shownKal];
+  if(!all.length){$('ppres').innerHTML='<div class="sub" style="margin-top:10px">Add a prop above. When Kalshi has lines for this game they show up here on their own.</div>';return}
+  const body=all.map(r=>{
+    const arr=statArr(sim,r.t,r.k,r.stat),s=summarize(arr,r.line);
+    let kc='<span class="sub">—</span>';
+    if(r.kal){const edge=s.over-r.kal/100;kc=`${kfmt(r.kal)} <b class="${edge>=.05?'g':edge<=-.05?'r':''}">${edge>=0?'+':''}${(edge*100).toFixed(0)}</b>`}
+    else if(KSTATS.includes(r.stat)){const ks=kalFor(r.n,sim.game.d,r.stat),c=ks&&ks[Math.round(r.line+.5)];if(c){const edge=s.over-c/100;kc=`${kfmt(c)} <b class="${edge>=.05?'g':edge<=-.05?'r':''}">${edge>=0?'+':''}${(edge*100).toFixed(0)}</b>`}}
+    return `<tr><td>${ph(r.n)}${nameLink(r.n,sim.game.d)}</td><td>${r.stat}</td><td><b>${r.line}</b></td><td><b>${s.med}</b></td><td class="sub">${s.p25}–${s.p75}</td><td><b class="${cls(s.over)}">${(s.over*100).toFixed(1)}%</b></td><td>${(s.under*100).toFixed(1)}%${s.push>0?`<span class="sub"> push ${(s.push*100).toFixed(1)}%</span>`:''}</td><td>${kc}</td>${r.custom!=null?`<td><button class="sm rmp" data-i="${r.custom}">✕</button></td>`:'<td></td>'}</tr>`}).join('');
+  $('ppres').innerHTML=`<div class="pm-scroll"><table class="pm-t"><tr><th>Player</th><th>Stat</th><th>Line</th><th>Median</th><th>25th–75th</th><th>Over</th><th>Under</th><th>Kalshi · edge</th><th></th></tr>${body}</table></div>
+  ${kal.length>10?`<button class="sm" id="ppmore" style="margin-top:10px">${SIMST.allKal?'Show fewer Kalshi lines':'Show all '+kal.length+' Kalshi lines'}</button>`:''}`;
+  $('ppres').onclick=e=>{const b=e.target.closest('.rmp');if(b){SIMST.props.splice(+b.dataset.i,1);renderProps();return}if(e.target.id==='ppmore'){SIMST.allKal=!SIMST.allKal;renderProps()}};
+}
+function scenarios(){
+  const sim=SIMST.sim,[A,H]=sim.sides,mk=SIMST.mk,v=x=>x===''||x==null||isNaN(parseFloat(x))?null:parseFloat(x);
+  const m=sim.margin.arr,t=sim.total.arr,list=[['all','All games',()=>true],
+    ['winA',`${A.t} wins`,i=>m[i]<0],['winH',`${H.t} wins`,i=>m[i]>0],
+    ['closeG','Close game (within 5)',i=>Math.abs(m[i])<=5],['blow','Blowout (15 or more)',i=>Math.abs(m[i])>=15],
+    ['ot','Goes to overtime',i=>sim.ot[i]>0]];
+  const T=v(mk.total)!=null?v(mk.total):sim.total.med+.5;
+  list.push(['over',`Total goes over ${T}`,i=>t[i]>T],['under',`Total goes under ${T}`,i=>t[i]<T]);
+  const L=v(mk.line);
+  if(L!=null){const isH=mk.team===H.t;list.push(['cover',`${mk.team} ${L>0?'+':''}${L} covers`,i=>((isH?m[i]:-m[i])+L)>0])}
+  return list;
+}
+function renderScen(){
+  if(!SIMST.sim)return;
+  const sim=SIMST.sim,sc=scenarios();
+  if(SIMST.scDD){SIMST.scDD.setItems(sc.map(s=>({value:s[0],html:`<span>${esc(s[1])}</span>`})));if(!sc.some(s=>s[0]===SIMST.scen))SIMST.scen='all';SIMST.scDD.setValue(SIMST.scen)}
+  const cur=sc.find(s=>s[0]===SIMST.scen)||sc[0],mask=new Uint8Array(sim.N);let n=0;
+  for(let i=0;i<sim.N;i++){if(cur[2](i)){mask[i]=1;n++}}
+  const rows=[];
+  sim.sides.forEach((s,t)=>[...s.players].sort((a,b)=>b.mean.pts-a.mean.pts).slice(0,8).forEach(p=>{
+    const k=p.idx,base=SK.map(q=>summarize(statArr(sim,t,k,{pts:'PTS',reb:'REB',ast:'AST',tpm:'3PM'}[q]),0)),sub=SK.map(q=>summarize(statArr(sim,t,k,{pts:'PTS',reb:'REB',ast:'AST',tpm:'3PM'}[q]),0,mask));
+    rows.push({p,team:s.t,base,sub});
+  }));
+  const d=(a,b)=>{const x=b-a;return `<small class="${x>0?'g':x<0?'r':''}">${x>0?'+':''}${x}</small>`};
+  $('scres').innerHTML=`<div class="sub" style="margin:10px 0 8px"><b>${cur[1]}</b> · ${n.toLocaleString()} of ${sim.N.toLocaleString()} games (${(n/sim.N*100).toFixed(1)}%)${n<300&&cur[0]!=='all'?' <span class="warn" style="display:inline">small sample, treat loosely</span>':''}</div>
+  <div class="pm-scroll"><table class="pm-t"><tr><th>Player</th><th>PTS median</th><th>REB median</th><th>AST median</th><th>3PM median</th></tr>
+  ${rows.map(r=>`<tr><td>${ph(r.p.n)}${nameLink(r.p.n,sim.game.d)} <span class="tag">${r.team}</span></td>${[0,1,2,3].map(j=>`<td>${r.sub[j].n?`<b>${r.sub[j].med}</b> ${cur[0]==='all'?'':d(r.base[j].med,r.sub[j].med)}${cur[0]==='all'?'':`<span class="sub"> was ${r.base[j].med}</span>`}`:'—'}</td>`).join('')}</tr>`).join('')}</table></div>`;
+}
+function renderSample(){
+  const sim=SIMST.sim,N=sim.N,mm=sim.margin.med,mt=sim.total.med;
+  let bi=0,bd=1e18;for(let i=0;i<N;i++){const d=Math.pow((sim.margin.arr[i]-mm)/12,2)+Math.pow((sim.total.arr[i]-mt)/14,2);if(d<bd){bd=d;bi=i}}
+  const log=[],res=playGame(sim.M,rngFor(sim.seed,bi),log),[A,H]=sim.sides;
+  const box=(t)=>{const sd=res.side[t],rows=sd.live.map((p,j)=>({p,m:sd.m[j],st:sd.st[j]})).sort((a,b)=>b.m-a.m);
+    return `<div class="sim-card"><div class="sim-card-h">${tlogo(sim.sides[t].t)}<b>${sim.sides[t].t}</b><span class="sub" style="margin-left:auto">${res.S[t]} pts</span></div><div class="pm-scroll"><table class="pm-t"><tr><th>Player</th><th>MIN</th><th>PTS</th><th>REB</th><th>AST</th><th>FG</th><th>3P</th><th>FT</th><th>TO</th></tr>
+    ${rows.map(({p,m,st})=>`<tr><td>${esc(p.n)}</td><td>${Math.round(m)}</td><td><b>${st.pts}</b></td><td>${st.reb}</td><td>${st.ast}</td><td>${st.fgm}-${st.fga}</td><td>${st.tpm}-${st.tpa}</td><td>${st.ftm}-${st.fta}</td><td>${st.tov}</td></tr>`).join('')}</table></div></div>`};
+  const qh=res.qs.map((q,i)=>`<td>${q[0]}</td>`),qh2=res.qs.map(q=>`<td>${q[1]}</td>`);
+  $('sgres').innerHTML=`<div class="sub">Game ${(bi+1).toLocaleString()} of ${N.toLocaleString()}: final ${A.t} ${res.S[0]}, ${H.t} ${res.S[1]}${res.ot?` after ${res.ot} overtime${res.ot>1?'s':''}`:''}. The median game was ${mm>0?H.t:A.t} by ${Math.abs(mm)}, total ${mt}.</div>
+  <div class="pm-scroll"><table class="pm-t" style="margin:10px 0"><tr><th></th><th>Q1</th><th>Q2</th><th>Q3</th><th>Q4</th>${res.ot?'<th>OT</th>':''}<th>Final</th></tr>
+  <tr><td><b>${A.t}</b></td>${res.qs.map(q=>`<td>${q[0]}</td>`).join('')}${res.ot?`<td>${res.S[0]-res.qs.reduce((a,q)=>a+q[0],0)}</td>`:''}<td><b>${res.S[0]}</b></td></tr>
+  <tr><td><b>${H.t}</b></td>${res.qs.map(q=>`<td>${q[1]}</td>`).join('')}${res.ot?`<td>${res.S[1]-res.qs.reduce((a,q)=>a+q[1],0)}</td>`:''}<td><b>${res.S[1]}</b></td></tr></table></div>
+  <div class="sim-two">${box(0)}${box(1)}</div>
+  <details class="how" open><summary>Possession by possession (${log.length} possessions)</summary><div class="plog">${log.map(l=>`<div class="pl"><span class="pq">${l.q}</span><span class="pt">${l.team}</span><span class="px">${esc(l.text)}</span><span class="ps">${l.score}</span></div>`).join('')}</div></details>`;
 }
 
 /* ======================================================================
@@ -931,9 +1207,10 @@ function picksShow(){
   setTimeout(()=>{picksFor=key;renderPicks()},30);
 }
 function buildPicks(){
-  const cands=[];
+  const cands=[],NS=dayGames.length>10?1500:3000;
   for(const g of dayGames){
-    const sim=getSim(g,4000,hashStr(gKey(g)));
+    const sim=getSim(g,NS,hashStr(gKey(g)));
+    if(sim.error)continue;
     sim.sides.forEach((s,si)=>{
       const opp=si?g.a:g.h;
       s.players.forEach(p=>KSTATS.forEach(st=>{
@@ -943,7 +1220,7 @@ function buildPicks(){
           const simP=p.ge[ST2K[st]][N]||0,cc=calc(p.n,st,N-.5,true,opp),h=estP(cc);
           const raw=h==null?simP:.6*simP+.4*h,mk=c/100,pr=.5*raw+.5*mk,edge=pr-mk,ev=pr/mk-1;
           if(edge<.04||ev<.07)return;
-          cands.push({n:p.n,team:s.t,opp,g,st,N,c,simP,hist:h,raw,p:pr,edge,ev,cc,lvl:p.lvl,play:p.played/sim.N,mpg:mpgOf(p.n),bump:s.bump[ST2K[st]]});
+          cands.push({n:p.n,team:s.t,opp,g,st,N,c,simP,hist:h,raw,p:pr,edge,ev,cc,lvl:p.lvl,play:p.play,mpg:mpgOf(p.n),boost:s.boost});
         });
       }));
     });
@@ -977,7 +1254,7 @@ function whyPick(x){
   if(x.cc.vs&&x.cc.vs.n>=2)b.push(`${x.cc.vs.h} of ${x.cc.vs.n} against ${x.opp}.`);
   const ctx=teamCtx(),oa=ctx.T[x.opp];
   if(oa){const d=oa.allowed-ctx.lg;if(Math.abs(d)>=2)b.push(`${x.opp} gives up ${Math.abs(d).toFixed(1)} ${d>0?'more':'fewer'} points than the average team.`)}
-  if(x.bump>1.03)b.push(`With teammates out, the sim gives him about ${Math.round((x.bump-1)*100)}% more of the load.`);
+  if(x.boost>1.04)b.push(`With teammates out, he's projected for about ${Math.round((x.boost-1)*100)}% more minutes.`);
   b.push(`Plays about ${x.mpg.toFixed(0)} minutes a game.`);
   return b;
 }
