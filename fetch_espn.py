@@ -44,8 +44,18 @@ def to_int(x):
         return 0
 
 
+def to_pair(x):
+    """'9-18' -> (9, 18); anything unreadable -> (0, 0)"""
+    try:
+        a, b = str(x).split("-")
+        return int(float(a)), int(float(b))
+    except Exception:
+        return 0, 0
+
+
 def parse_gamelog(data, season_idx):
-    """-> list of [date, opp, home, min, pts, reb, ast, fg3, stl, blk, seasonIdx]"""
+    """-> list of [date, opp, home, min, pts, reb, ast, fg3, stl, blk, seasonIdx,
+                   fgm, fga, tpa, ftm, fta, tov]   (the last six feed the possession simulator)"""
     if not data or "labels" not in data:
         return []
     L = data["labels"]
@@ -54,6 +64,7 @@ def parse_gamelog(data, season_idx):
     if any(k not in ix for k in need):
         return []
     i3 = ix.get("3PT", ix.get("3PM"))
+    iFG, iFT, iTO = ix.get("FG"), ix.get("FT"), ix.get("TO")
     meta = data.get("events", {})
     seen, out = set(), []
     for st in data.get("seasonTypes", []):
@@ -75,6 +86,10 @@ def parse_gamelog(data, season_idx):
                     to_int(s[ix["MIN"]]), to_int(s[ix["PTS"]]), to_int(s[ix["REB"]]),
                     to_int(s[ix["AST"]]), to_int(s[i3]) if i3 is not None else 0,
                     to_int(s[ix["STL"]]), to_int(s[ix["BLK"]]), season_idx,
+                    *(to_pair(s[iFG]) if iFG is not None else (0, 0)),
+                    to_pair(s[i3])[1] if i3 is not None else 0,
+                    *(to_pair(s[iFT]) if iFT is not None else (0, 0)),
+                    to_int(s[iTO]) if iTO is not None else 0,
                 ])
     return out
 
