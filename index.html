@@ -212,6 +212,10 @@ textarea{width:100%;font:inherit;background:#0b1118;border:1px solid #2b3948;col
 .pbp-r .pl2 .tl{width:22px;height:22px}.pbp-r.sc .px{font-weight:700}.pbp-r .ps{font-variant-numeric:tabular-nums;color:var(--mute);font-size:12px;white-space:nowrap}.pbp-r .ps b.lead{color:var(--tx)}
 .pbp-mark{display:flex;justify-content:space-between;padding:9px 14px;background:#141d26;font-size:12px;font-weight:800;color:var(--ac);letter-spacing:.04em;border-bottom:1px solid var(--bd)}.pbp-mark span:last-child{color:var(--mute);font-variant-numeric:tabular-nums}
 @media(max-width:760px){.sim-two{grid-template-columns:minmax(0,1fr)}.pbp-h,.pbp-r{grid-template-columns:44px 28px 1fr 70px;gap:6px;padding:8px 10px}}
+
+/* ---- round 10: line dropdown per player ---- */
+.props-t td.lc{overflow:visible;width:150px}.props-t .lc .dd-btn{min-height:34px;padding:0 10px;font-size:13px}.props-t .lc .dd-list{min-width:170px}
+.props-t td{overflow:visible}
 </style>
 </head>
 <body>
@@ -277,7 +281,7 @@ textarea{width:100%;font:inherit;background:#0b1118;border:1px solid #2b3948;col
     <div id="tab-picks" hidden>
       <section class="panel">
         <div class="panel-head"><b>Best picks</b><span class="panel-kicker">CHECKED AGAINST KALSHI'S PRICES</span></div>
-        <div class="sub">Follows the days you picked above. Every Kalshi player line is checked against the simulator and the player's own history.</div>
+        <div class="sub">Follows the days you picked above. Every Kalshi player line is checked against the simulator and the player's own history. Longshots are left out: a pick needs a real chance to hit as well as a good price.</div>
         <div id="picksout"></div>
       </section>
     </div>
@@ -1005,7 +1009,7 @@ function getSim(game,N,seed){
 const pct=x=>Math.round(x*100);
 const sgDD=makeDD($('sgDD'),{placeholder:'Pick a game'});
 const snSel=makeSelect($('snDD'),[['5000','5,000 games'],['10000','10,000 games'],['25000','25,000 games']],'10000',()=>runSim());
-const SIMST={run:0,sim:null,game:null,pTab:0,kTab:0,kStat:'PTS',kAll:false,sTab:0,scen:'all',pbpQ:'Q1',prev:null};
+const SIMST={run:0,sim:null,game:null,pTab:0,kTab:0,kStat:'PTS',lineSel:{},sTab:0,scen:'all',pbpQ:'Q1',prev:null};
 const MKT={};   /* the total from ESPN's odds, when it has one (used for the "total goes over" script) */
 function readOdds(events){
   (events||[]).forEach(ev=>{try{
@@ -1014,7 +1018,7 @@ function readOdds(events){
     MKT[away+'@'+home]={total:parseFloat(o.overUnder)||null};
   }catch(e){}});
 }
-function resetSimView(){SIMST.run=0;SIMST.pTab=0;SIMST.kTab=0;SIMST.kStat='PTS';SIMST.kAll=false;SIMST.sTab=0;SIMST.scen='all';SIMST.pbpQ='Q1';SIMST.prev=null}
+function resetSimView(){SIMST.run=0;SIMST.pTab=0;SIMST.kTab=0;SIMST.kStat='PTS';SIMST.lineSel={};SIMST.sTab=0;SIMST.scen='all';SIMST.pbpQ='Q1';SIMST.prev=null}
 function simRefresh(){
   const its=dayGames.map(g=>({value:gKey(g),html:`<span class="gm-logos">${tlogo(g.a)}<span class="gm-at">@</span>${tlogo(g.h)}</span><span>${g.a} @ ${g.h}</span><span class="dt">${dFmt(g.d,{weekday:'short',month:'short',day:'numeric'})}</span>`}));
   const cur=SIMST.game?gKey(SIMST.game):'';const keep=its.some(i=>i.value===cur);
@@ -1084,7 +1088,6 @@ $('simout').addEventListener('click',e=>{
   const tb=e.target.closest('.tbtn');
   if(tb){const k=tb.closest('.tteam').dataset.k,i=+tb.dataset.i;SIMST[k+'Tab']=i;({p:renderPlayers,k:renderProps,s:renderScen})[k]();return}
   const sb=e.target.closest('.sbtn');if(sb){SIMST.kStat=sb.dataset.stat;renderProps();return}
-  if(e.target.id==='kall'){SIMST.kAll=!SIMST.kAll;renderProps();return}
   const cb=e.target.closest('.scbtn');if(cb){SIMST.scen=cb.dataset.id;renderScen();return}
   const qb=e.target.closest('.pbq');if(qb){SIMST.pbpQ=qb.dataset.q;renderPBP();return}
 });
@@ -1107,25 +1110,39 @@ function renderPlayers(){
   ${s.out.length?`<div class="out-line">Out: ${s.out.map(n=>`<b>${esc(n)}</b>${injShort(n)?' ('+esc(injShort(n))+')':''}`).join(', ')}${s.boost>1.02?` · the others are projected for about ${Math.round((s.boost-1)*100)}% more minutes`:''}</div>`:''}`;
 }
 function renderProps(){
+  cleanDDs();
   const sim=SIMST.sim,t=SIMST.kTab,s=sim.sides[t],st=SIMST.kStat,key=ST2K[st],rows=[];
-  let anyKal=false;
   s.players.forEach(p=>{
     const ks=kalFor(p.n,sim.game.d,st);
     if(ks){
-      anyKal=true;const Ns=Object.keys(ks).map(Number).sort((a,b)=>a-b);let list=Ns;
-      if(!SIMST.kAll){let best=Ns[0],bd=9;Ns.forEach(N=>{const d=Math.abs((p.ge[key][N]||0)-.5);if(d<bd){bd=d;best=N}});list=[best]}
-      list.forEach(N=>rows.push({p,line:N-.5,kal:ks[N]}));
-    }else if(p.mean[key]>=.5)rows.push({p,line:Math.floor(p.mean[key])+.5,kal:null});
+      const Ns=Object.keys(ks).map(Number).sort((a,b)=>a-b);let best=Ns[0],bd=9;
+      Ns.forEach(N=>{const d=Math.abs((p.ge[key][N]||0)-.5);if(d<bd){bd=d;best=N}});
+      const sel=SIMST.lineSel[t+'|'+st+'|'+p.n];
+      rows.push({p,ks,Ns,N:Ns.includes(sel)?sel:best});
+    }else if(p.mean[key]>=.5)rows.push({p,ks:null,N:Math.floor(p.mean[key])+1});
   });
-  rows.sort((a,b)=>b.p.mean[key]-a.p.mean[key]||a.line-b.line);
-  const body=rows.map(r=>{
-    const sm=summarize(r.p.raw[key],r.line);let kc='<span class="sub">no Kalshi market</span>';
-    if(r.kal){const edge=sm.over-r.kal/100;kc=`${kfmt(r.kal)} <b class="${edge>=.05?'g':edge<=-.05?'r':''}">${edge>=0?'+':''}${(edge*100).toFixed(0)}</b>`}
-    return `<tr><td>${ph(r.p.n)}${nameLink(r.p.n,sim.game.d)}${injBadge(r.p.n)}</td><td><b>${r.line}</b></td><td><b>${sm.med}</b></td><td class="sub">${sm.p25}–${sm.p75}</td><td><b class="${cls(sm.over)}">${(sm.over*100).toFixed(1)}%</b></td><td>${(sm.under*100).toFixed(1)}%${sm.push>0?`<span class="sub"> push ${(sm.push*100).toFixed(1)}%</span>`:''}</td><td>${kc}</td></tr>`}).join('');
+  rows.sort((a,b)=>b.p.mean[key]-a.p.mean[key]);
   $('ppres').innerHTML=`<div class="tbar">${teamTabs('k',sim,t)}<div class="sbtns">${['PTS','REB','AST','3PM'].map(x=>`<button class="sbtn${x===st?' on':''}" data-stat="${x}">${x}</button>`).join('')}</div></div>
-  <div class="pm-scroll"><table class="pm-t"><tr><th>Player</th><th>Line</th><th>Median</th><th>25th–75th</th><th>Over</th><th>Under</th><th>Kalshi · edge</th></tr>${body||'<tr><td colspan="7" class="sub">No players for this stat.</td></tr>'}</table></div>
-  ${anyKal?`<button class="sm" id="kall" style="margin-top:10px">${SIMST.kAll?'Show one line per player':'Show every Kalshi line'}</button>`:''}
-  <div class="sub" style="margin-top:8px">Edge is the sim's Over chance minus Kalshi's price, in points.</div>`;
+  <table class="pm-t props-t"><tr><th>Player</th><th>Line</th><th>Median</th><th>25th–75th</th><th>Over</th><th>Under</th><th>Kalshi · edge</th></tr>
+  ${rows.map((r,i)=>`<tr data-i="${i}"><td>${ph(r.p.n)}${nameLink(r.p.n,sim.game.d)}${injBadge(r.p.n)}</td><td class="lc"></td><td class="md"></td><td class="qr sub"></td><td class="ov"></td><td class="un"></td><td class="kc"></td></tr>`).join('')||'<tr><td colspan="7" class="sub">No players for this stat.</td></tr>'}</table>
+  <div class="sub" style="margin-top:8px">Tap a player's line to switch to another Kalshi line. The Over, Under, and edge update. Edge is the sim's Over chance minus Kalshi's price, in points.</div>`;
+  const fill=(tr,r)=>{
+    const line=r.N-.5,sm=summarize(r.p.raw[key],line),c=r.ks?r.ks[r.N]:null;
+    tr.querySelector('.md').innerHTML=`<b>${sm.med}</b>`;tr.querySelector('.qr').textContent=`${sm.p25}–${sm.p75}`;
+    tr.querySelector('.ov').innerHTML=`<b class="${cls(sm.over)}">${(sm.over*100).toFixed(1)}%</b>`;
+    tr.querySelector('.un').innerHTML=`${(sm.under*100).toFixed(1)}%${sm.push>0?`<span class="sub"> push ${(sm.push*100).toFixed(1)}%</span>`:''}`;
+    if(c!=null){const edge=sm.over-c/100;tr.querySelector('.kc').innerHTML=`${kfmt(c)} <b class="${edge>=.05?'g':edge<=-.05?'r':''}">${edge>=0?'+':''}${(edge*100).toFixed(0)}</b>`}
+    else tr.querySelector('.kc').innerHTML='<span class="sub">no Kalshi market</span>';
+  };
+  rows.forEach((r,i)=>{
+    const tr=$('ppres').querySelector(`tr[data-i="${i}"]`),lc=tr.querySelector('.lc');
+    if(r.ks){
+      const dd=makeDD(lc,{placeholder:''});
+      dd.setItems(r.Ns.map(N=>({value:String(N),html:`<b>${N-.5}</b>`,sub:r.ks[N]+'¢'})));dd.setValue(String(r.N));
+      dd.onChange=v=>{r.N=+v;SIMST.lineSel[t+'|'+st+'|'+r.p.n]=r.N;fill(tr,r)};
+    }else lc.innerHTML=`<b>${r.N-.5}</b>`;
+    fill(tr,r);
+  });
 }
 function scenarios(){
   const sim=SIMST.sim,[A,H]=sim.sides,m=sim.margin.arr,tt=sim.total.arr,od=MKT[sim.game.a+'@'+sim.game.h];
@@ -1198,7 +1215,7 @@ function buildPicks(){
           const c=ks[N];if(c<8||c>92)return;
           const simP=p.ge[ST2K[st]][N]||0,cc=calc(p.n,st,N-.5,true,opp),h=estP(cc);
           const raw=h==null?simP:.6*simP+.4*h,mk=c/100,pr=.5*raw+.5*mk,edge=pr-mk,ev=pr/mk-1;
-          if(edge<.04||ev<.07)return;
+          if(pr<.55||edge<.04||ev<.07||c<30)return;   /* a pick has to be likely to hit, not just cheap */
           cands.push({n:p.n,team:s.t,opp,g,st,N,c,simP,hist:h,raw,p:pr,edge,ev,cc,lvl:p.lvl,play:p.play,mpg:mpgOf(p.n),boost:s.boost});
         });
       }));
@@ -1214,16 +1231,17 @@ function buildPicks(){
     if(x.cc.vs&&x.cc.vs.n>=3&&x.cc.vs.pct<=.34)flags.push(`Only ${x.cc.vs.h} of ${x.cc.vs.n} against ${x.opp}`);
     if(!consistent)flags.push('Recent form and season rate disagree');
     let grade=null;
-    if(sn&&sn.n>=15&&x.mpg>=22&&gap<=.15&&consistent&&x.lvl===0&&x.edge>=.07&&x.ev>=.12&&x.edge<=.15&&x.c>=15&&x.c<=85)grade='A';
-    else if(sn&&sn.n>=12&&gap<=.22&&x.lvl<2&&x.edge<=.18)grade='B';
+    const hOk=x.hist==null||x.hist>=.5,floorOk=sn&&sn.pct>=.5&&(!l10||l10.pct>=.5);
+    if(sn&&sn.n>=15&&x.mpg>=22&&gap<=.12&&consistent&&x.lvl===0&&x.p>=.60&&x.edge>=.06&&x.edge<=.15&&x.c<=88&&hOk&&floorOk)grade='A';
+    else if(sn&&sn.n>=12&&gap<=.15&&x.lvl<2&&x.p>=.55&&x.edge<=.18&&hOk&&sn.pct>=.45&&(!l10||l10.pct>=.4))grade='B';
     if(!grade)return;
     x.grade=grade;x.flags=flags;
-    x.score=x.ev*(grade==='A'?1:.65)*Math.min(1,sn.n/25)*(x.lvl===1?.8:1)*(flags.length>1?.85:1);
+    x.score=x.edge*x.p*(grade==='A'?1:.7)*Math.min(1,sn.n/25)*(x.lvl===1?.8:1)*(flags.length>1?.85:1);   /* chance x edge: likely AND underpriced */
     picks.push(x);
   });
   const best=new Map();picks.forEach(x=>{const k=x.n+'|'+x.st+'|'+x.g.d,c=best.get(k);if(!c||x.score>c.score)best.set(k,x)});
   const perPlayer={},list=[];
-  [...best.values()].sort((a,b)=>b.score-a.score).forEach(x=>{const k=x.n+'|'+x.g.d;perPlayer[k]=(perPlayer[k]||0)+1;if(perPlayer[k]<=2&&list.length<12)list.push(x)});
+  [...best.values()].sort((a,b)=>b.score-a.score).forEach(x=>{const k=x.n+'|'+x.g.d;perPlayer[k]=(perPlayer[k]||0)+1;if(perPlayer[k]<=2&&list.length<10)list.push(x)});
   return list;
 }
 function whyPick(x){
@@ -1242,23 +1260,25 @@ function renderPicks(){
   if(!kalOn()){out.innerHTML='<div class="sub" style="padding:14px 2px">Best picks compares the sim to Kalshi\'s prices, and Kalshi data hasn\'t loaded yet. Run the data update and check back.</div>';return}
   if(!dayGames.length){out.innerHTML='<div class="sub" style="padding:14px 2px">'+(scheduleLoaded()?'No games on the days you picked.':'No schedule saved for these dates yet.')+'</div>';return}
   const list=buildPicks();
-  if(!list.length){out.innerHTML='<div class="sub" style="padding:14px 2px">Nothing clears the checklist for these games right now. That happens when Kalshi\'s prices are fair, or the markets aren\'t posted yet. Try another day.</div>';return}
-  const used=new Set(),legs=[];
-  for(const x of list){if(legs.length>=3)break;if(used.has(gKey(x.g)))continue;used.add(gKey(x.g));legs.push(x)}
-  for(const x of list){if(legs.length>=3)break;if(legs.includes(x)||legs.some(l=>l.n===x.n))continue;legs.push(x)}
+  if(!list.length){out.innerHTML='<div class="sub" style="padding:14px 2px">Nothing clears the bar for these games right now: no line is both likely to hit and priced below its real odds. That happens when Kalshi\'s prices are fair, or the markets aren\'t posted yet. Try another day.</div>';return}
+  /* the parlay uses only the most likely picks, and stops adding legs once the whole thing falls under a 25% chance */
+  const byP=[...list].filter(x=>x.p>=.6).sort((a,b)=>b.p-a.p),legs=[],used=new Set();
+  const tryAdd=x=>{const cur=legs.reduce((a,l)=>a*l.p,1);if(legs.length>=3||legs.some(l=>l.n===x.n)||(legs.length>=1&&cur*x.p<.25))return;legs.push(x);used.add(gKey(x.g))};
+  byP.forEach(x=>{if(!used.has(gKey(x.g)))tryAdd(x)});
+  byP.forEach(x=>{if(!legs.includes(x))tryAdd(x)});
   const pp=legs.reduce((a,x)=>a*x.p,1),km=legs.reduce((a,x)=>a*100/x.c,1);
   out.innerHTML=`
-  ${legs.length>=2?`<div class="parlay-box"><div class="pm-sec" style="margin:0 0 8px">Parlay of the day</div>${legs.map(x=>`<div class="pl-leg">${ph(x.n)}${nameLink(x.n,x.g.d)} <span class="sub">Over ${x.N-.5} ${x.st} · ${x.c}¢</span><span class="pl-g g${x.grade}">${x.grade}</span></div>`).join('')}
+  ${legs.length>=2?`<div class="parlay-box"><div class="pm-sec" style="margin:0 0 8px">Parlay of the day · the most likely legs</div>${legs.map(x=>`<div class="pl-leg">${ph(x.n)}${nameLink(x.n,x.g.d)} <span class="sub">Over ${x.N-.5} ${x.st} · ${x.c}¢</span><span class="pl-g g${x.grade}">${x.grade}</span></div>`).join('')}
   <div class="summary-line"><span>Chance (as if independent)</span><b>${(pp*100).toFixed(1)}%</b></div><div class="summary-line"><span>Kalshi legs multiplied</span><b>${km.toFixed(2)}×</b></div><div class="summary-line"><span>Fair multiplier</span><b>${(1/pp).toFixed(2)}×</b></div>
   <div class="sub" style="margin-top:6px">Different games where possible. Kalshi may price the combined bet differently, so check it there.</div></div>`:''}
-  <div class="pm-sec">Top ${list.length} picks</div>
+  <div class="pm-sec">Top ${list.length} picks · likely to hit and priced right</div>
   ${list.map((x,i)=>`<div class="pick"><div class="pick-n">${i+1}</div>${ph(x.n,'lg2')}<div class="pick-main">
     <div>${nameLink(x.n,x.g.d)} ${tlogo(x.team,'tl-s')}<span class="tag">${x.team}</span> <span class="sub">${x.team===x.g.a?'at':'vs'} ${x.opp}${multiDay()?' · '+shortDay(x.g.d):''}</span>${injBadge(x.n)}</div>
     <div class="pick-line">Over ${x.N-.5} ${x.st} <span class="sub">(${x.N}+)</span> <span class="res-k">Kalshi ${kfmt(x.c)}</span></div>
     <ul class="why">${whyPick(x).map(t=>`<li>${esc(t)}</li>`).join('')}</ul>
     ${x.flags.map(f=>`<div class="warn">⚠ ${esc(f)}</div>`).join('')}</div>
     <div class="pick-r"><span class="pl-g g${x.grade}">${x.grade}</span><div class="res-p ${cls(x.p)}">${pct(x.p)}%<small>MODEL</small></div><div class="ev ${x.ev>=0?'g':'r'}">+${Math.round(x.ev*100)}% value</div></div></div>`).join('')}
-  <div class="sub" style="margin-top:12px;line-height:1.6">These picks come from a fixed checklist. <b>A</b> needs at least 7 points of edge after weighing Kalshi's own price, a healthy player with 15+ games and 22+ minutes, and the sim and his own history to agree. <b>B</b> is a looser version. Anything flagged ⚠ deserves a second look. It uses the injury report as of ${esc(D.updated)} and doesn't know lineup news, so check that before betting. Not betting advice.</div>`;
+  <div class="sub" style="margin-top:12px;line-height:1.6">A pick has to be likely to hit first: the model needs at least a 55% chance, and the player has to have cleared the line in at least half his games. Then picks are ranked by chance times edge, so the top ones are both likely and priced below their real odds. <b>A</b> needs a 60%+ chance, at least 6 points of edge after weighing Kalshi's own price, a healthy player with 15+ games and 22+ minutes, and the sim and his own history to agree. <b>B</b> is a looser version. Anything flagged ⚠ deserves a second look. It uses the injury report as of ${esc(D.updated)} and doesn't know lineup news, so check that before betting. Not betting advice.</div>`;
 }
 
 applyDates();
