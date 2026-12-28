@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Score Forecast Testing | Parlay Lab</title>
+<style>
+:root{color-scheme:dark;--bg:#090d12;--panel:#111821;--tx:#f2f6f8;--mute:#8997a6;--bd:#263341;--ac:#b6f36b;--g:#9be66a;--r:#ff7777;--y:#f4c76b}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 78% -20%,rgba(182,243,107,.09),transparent 38%),var(--bg);color:var(--tx);font:14px/1.5 Inter,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+a{color:var(--ac);text-decoration:none}.top{height:70px;border-bottom:1px solid var(--bd);display:flex;align-items:center;justify-content:space-between;padding:0 clamp(18px,4vw,54px);position:sticky;top:0;background:rgba(9,13,18,.9);backdrop-filter:blur(14px);z-index:2}.brand{font-weight:850;font-size:18px;letter-spacing:-.04em}.brand small{display:block;color:var(--mute);font-size:10px;letter-spacing:.13em;text-transform:uppercase}.wrap{max-width:1200px;margin:0 auto;padding:32px clamp(16px,3vw,42px)}.eyebrow{font-size:10px;letter-spacing:.17em;text-transform:uppercase;color:var(--ac);font-weight:800}.head{display:flex;justify-content:space-between;align-items:end;gap:18px;margin-bottom:22px}.head h1{font-size:clamp(28px,4vw,40px);letter-spacing:-.055em;line-height:1.05;margin:7px 0}.muted{color:var(--mute)}.small{font-size:11px}.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:16px}.card{background:linear-gradient(145deg,rgba(21,31,42,.96),rgba(15,22,30,.98));border:1px solid var(--bd);border-radius:15px;padding:18px;min-width:0}.card small{display:block;color:var(--mute);font-size:10px;text-transform:uppercase;letter-spacing:.1em;font-weight:800}.value{font-size:27px;font-weight:850;letter-spacing:-.04em;margin-top:6px;font-variant-numeric:tabular-nums}.section{margin-top:18px}.section h2{font-size:15px;margin:0 0 12px}.toolbar{display:flex;gap:10px;align-items:center;justify-content:space-between;margin-bottom:10px;flex-wrap:wrap}.toolbar input,.toolbar select{background:#0b1118;color:var(--tx);border:1px solid var(--bd);border-radius:9px;padding:9px 11px;font:inherit}.table-wrap{overflow-x:auto}.table{width:100%;border-collapse:collapse;font-size:12px;min-width:700px}.table th,.table td{text-align:left;padding:11px 9px;border-bottom:1px solid var(--bd);white-space:nowrap}.table th{font-size:9px;text-transform:uppercase;letter-spacing:.1em;color:var(--mute)}.table tr:last-child td{border-bottom:0}.good{color:var(--g)}.bad{color:var(--r)}.notice{padding:14px 16px;border:1px solid #344536;border-radius:12px;background:rgba(182,243,107,.05);color:var(--mute);font-size:12px;line-height:1.6;margin-top:16px}.error{color:var(--y);padding:20px}.loading{color:var(--mute);padding:20px}@media(max-width:760px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.head{align-items:start;flex-direction:column}.top{height:62px}}
+</style>
+</head>
+<body>
+<header class="top"><div class="brand">PARLAY LAB<small>NBA score forecast testing</small></div><a href="index.html">← Main site</a></header>
+<main class="wrap">
+  <div class="head"><div><div class="eyebrow">Historical evaluation</div><h1>Score forecast testing</h1><div class="muted">See how a simple team-score model performed against completed NBA games.</div></div><div class="muted small" id="updated">Loading results…</div></div>
+  <div id="status" class="loading">Loading the latest backtest…</div>
+  <div id="results" hidden>
+    <section class="grid" id="metrics"></section>
+    <section class="card section">
+      <div class="toolbar"><h2>Game-by-game results</h2><div><input id="search" type="search" placeholder="Search team…" aria-label="Search team"><select id="sort" aria-label="Sort games"><option value="new">Newest first</option><option value="old">Oldest first</option><option value="error">Largest score error</option></select></div></div>
+      <div class="table-wrap"><table class="table"><thead><tr><th>Date</th><th>Matchup</th><th>Forecast</th><th>Final</th><th>Score error</th><th>Winner forecast</th></tr></thead><tbody id="games"></tbody></table></div>
+      <div class="muted small" id="count" style="margin-top:10px"></div>
+    </section>
+    <div class="notice">This is a basic historical score-forecast baseline, not the website simulator's output. It uses each team's previous 10 completed games and avoids using same-day results before making that day's forecasts. MAE means average absolute points off per team score. Historical performance does not guarantee future accuracy.</div>
+  </div>
+</main>
+<script>
+let DATA=null;
+const $=id=>document.getElementById(id);
+const n=v=>Number(v).toFixed(1);
+function render(){
+ const m=DATA.metrics||{};
+ const items=[["Games tested",m.games??0],["Team score MAE",n(m.team_score_mae)+" pts"],["Score margin MAE",n(m.margin_mae)+" pts"],["Winner accuracy",((m.winner_accuracy||0)*100).toFixed(1)+"%"]];
+ $("metrics").innerHTML=items.map(x=>'<div class="card"><small>'+x[0]+'</small><div class="value">'+x[1]+'</div></div>').join("");
+ $("updated").textContent="Updated "+new Date(DATA.generated_at).toLocaleString()+" · "+DATA.start_date+" to "+DATA.end_date;
+ $("status").hidden=true;$("results").hidden=false;drawGames();
+}
+function drawGames(){
+ const q=$("search").value.trim().toLowerCase(),mode=$("sort").value;
+ let rows=(DATA.games||[]).filter(g=>(g.home_team+" "+g.away_team).toLowerCase().includes(q));
+ rows.sort((a,b)=>mode==="old"?a.date.localeCompare(b.date):mode==="error"?(Math.abs(b.home_score_error)+Math.abs(b.away_score_error))-(Math.abs(a.home_score_error)+Math.abs(a.away_score_error)):b.date.localeCompare(a.date));
+ $("games").innerHTML=rows.slice(0,250).map(g=>{
+  const err=((Math.abs(g.home_score_error)+Math.abs(g.away_score_error))/2);
+  const predicted=g.pred_home>g.pred_away?g.home_team:g.away_team;
+  const actual=g.actual_home>g.actual_away?g.home_team:g.away_team;
+  return '<tr><td>'+g.date+'</td><td><b>'+g.away_team+'</b> @ <b>'+g.home_team+'</b></td><td>'+n(g.pred_away)+' – '+n(g.pred_home)+'</td><td>'+n(g.actual_away)+' – '+n(g.actual_home)+'</td><td class="'+(err<=8?'good':'bad')+'">'+n(err)+' avg pts</td><td class="'+(predicted===actual?'good':'bad')+'">'+(predicted===actual?'Correct: ':'Missed: ')+predicted+'</td></tr>';
+ }).join("");
+ $("count").textContent="Showing "+Math.min(rows.length,250)+" of "+rows.length+" games.";
+}
+$("search").addEventListener("input",drawGames);$("sort").addEventListener("change",drawGames);
+fetch("backtest_results.json?"+Date.now()).then(r=>{if(!r.ok)throw new Error("Backtest results are not published yet.");return r.json()}).then(d=>{DATA=d;render()}).catch(e=>{$("status").className="error";$("status").textContent=e.message+" The data refresh workflow may still be running, or it may have failed."});
+</script>
+</body>
+</html>
