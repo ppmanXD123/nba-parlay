@@ -216,6 +216,13 @@ textarea{width:100%;font:inherit;background:#0b1118;border:1px solid #2b3948;col
 /* ---- round 10: line dropdown per player ---- */
 .props-t td.lc{overflow:visible;width:150px}.props-t .lc .dd-btn{min-height:34px;padding:0 10px;font-size:13px}.props-t .lc .dd-list{min-width:170px}
 .props-t td{overflow:visible}
+
+/* Accessibility polish: visible keyboard focus and reduced-motion support. */
+:focus-visible{outline:2px solid var(--ac);outline-offset:3px}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--ac);outline-offset:3px}
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+}
 </style>
 </head>
 <body>
