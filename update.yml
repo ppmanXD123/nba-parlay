@@ -35,7 +35,8 @@ jobs:
           python-version: "3.11"
       - run: pip install requests
       - run: python fetch_espn.py
-      - run: mkdir site && cp index.html data.js site/
+      - run: python backtest_scores.py
+      - run: mkdir site && cp index.html data.js score-test.html backtest_results.json site/
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
