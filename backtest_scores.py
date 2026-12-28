@@ -235,7 +235,7 @@ def main():
         "home_score_error", "away_score_error",
     ]
     with open(args.output, "w", newline="", encoding="utf-8") as file:
-        writer = csv.DictWriter(file, fieldnames=columns)
+        writer = csv.DictWriter(file, fieldnames=columns, extrasaction="ignore")
         writer.writeheader()
         writer.writerows(results)
 
