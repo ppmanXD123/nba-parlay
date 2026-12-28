@@ -20,7 +20,7 @@ concurrency:
 jobs:
   deploy:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -31,7 +31,9 @@ jobs:
           python-version: "3.11"
       - run: pip install requests
       - run: python fetch_espn.py
-      - run: mkdir site && cp index.html data.js site/
+      - name: Generate historical score forecast results
+        run: python backtest_scores.py --start 2026-10-20 --end "$(date -u +%F)" --window 10
+      - run: mkdir site && cp index.html data.js score-test.html backtest_results.json site/
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
