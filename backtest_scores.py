@@ -20,8 +20,10 @@ Outputs:
 """
 import argparse
 import csv
+import json
 import math
 import time
+from datetime import datetime, timezone
 from collections import defaultdict, deque
 from datetime import date, timedelta
 
@@ -143,9 +145,9 @@ def evaluate(rows):
 
 def main():
     parser = argparse.ArgumentParser(description="Backtest NBA team score forecasts.")
-    parser.add_argument("--start", default="2025-10-21",
+    parser.add_argument("--start", default="2026-10-20",
                         help="First date to fetch, YYYY-MM-DD.")
-    parser.add_argument("--end", default="2026-04-12",
+    parser.add_argument("--end", default=date.today().isoformat(),
                         help="Last date to fetch, YYYY-MM-DD.")
     parser.add_argument("--window", type=int, default=10,
                         help="Number of recent games used per team.")
@@ -153,6 +155,8 @@ def main():
                         help="Total home-court point adjustment.")
     parser.add_argument("--output", default="backtest_results.csv",
                         help="Output CSV path.")
+    parser.add_argument("--output-json", default="backtest_results.json",
+                        help="JSON output path for the website.")
     args = parser.parse_args()
 
     start = date.fromisoformat(args.start)
@@ -236,6 +240,16 @@ def main():
         writer.writerows(results)
 
     metrics = evaluate(results)
+    with open(args.output_json, "w", encoding="utf-8") as file:
+        json.dump({
+            "generated_at": datetime.now(timezone.utc).isoformat(),
+            "start_date": start.isoformat(),
+            "end_date": end.isoformat(),
+            "window": args.window,
+            "metrics": metrics,
+            "games": results,
+        }, file, separators=(",", ":"))
+
     print("\nBacktest summary")
     print("----------------")
     print(f"Games evaluated:       {metrics['games']}")
@@ -247,7 +261,7 @@ def main():
     print(f"Winner accuracy:       {metrics['winner_accuracy']:.1%}")
     print(f"Average home error:    {metrics['home_bias']:+.2f} points")
     print(f"Average away error:    {metrics['away_bias']:+.2f} points")
-    print(f"Saved game predictions to {args.output}")
+    print(f"Saved game predictions to {args.output} and {args.output_json}")
     print("\nNote: this is a simple baseline, not the website simulator's output.")
 
 
